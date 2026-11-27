@@ -9,8 +9,7 @@ from scipy import fft
 import mne
 
 from hypyp.wavelet.pair_signals import PairSignals
-from hypyp.data_browser import DataBrowser
-from hypyp.fnirs.fnirs_recording import FNIRSRecording
+from hypyp.fnirs import FNIRSRecording, FNIRSStep
 from hypyp.fnirs.preprocessor.implementations.mne_preprocessor_raw_to_haemo import (
     MnePreprocessorRawToHaemo,
 )
@@ -28,6 +27,7 @@ from hypyp.wavelet.implementations.pywavelets_wavelet import (
     ComplexMorletWavelet,
 )
 from hypyp.wavelet.implementations.pycwt_wavelet import PycwtWavelet
+from hypyp.data_browser import DataBrowser
 
 
 DEFAULT_PLOT_SIGNAL_HEIGHT = 150  # px
