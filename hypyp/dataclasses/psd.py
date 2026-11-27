@@ -7,12 +7,13 @@ from matplotlib.axes import Axes
 import matplotlib.pyplot as plt
 import seaborn as sns
 
+
 @dataclass
-class SpectralPower():
+class SpectralPower:
     freqs: np.array
     psd: np.ndarray
     ch_names: list[str]
-    band_name: Optional[str] = ''
+    band_name: Optional[str] = ""
 
     @property
     def is_averaged(self):
@@ -20,7 +21,7 @@ class SpectralPower():
 
     @property
     def band_display_name(self):
-        if self.band_name == '':
+        if self.band_name == "":
             return f"{self.freqs[0]}-{self.freqs[-1]}"
         else:
             return self.band_name
@@ -38,15 +39,19 @@ class SpectralPower():
         # average epochs for plotting
         if not self.is_averaged:
             psd = np.mean(psd, axis=0)
-        
+
         # Plot heatmap
-        sns.heatmap(psd, xticklabels=self.freqs, yticklabels=self.ch_names, cmap='viridis', ax=ax)
+        sns.heatmap(
+            psd,
+            xticklabels=self.freqs,
+            yticklabels=self.ch_names,
+            cmap="viridis",
+            ax=ax,
+        )
         ax.set_title(title)
         ax.set_xlabel(f"Frequency (Hz)")
-        ax.set_ylabel('Channel')
-        #ax.invert_yaxis()
-        #ax.set_yticklabels(ax.get_yticklabels(), rotation=0)
+        ax.set_ylabel("Channel")
+        # ax.invert_yaxis()
+        # ax.set_yticklabels(ax.get_yticklabels(), rotation=0)
 
         return fig
-
-

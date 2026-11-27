@@ -167,11 +167,11 @@ def ICA_choice_comp(icas: List[ICA], epochs: List[mne.Epochs]) -> List[mne.Epoch
 def ICA_apply(
     icas: List[ICA],
     subject_id: int,
-    component_id: int, 
+    component_id: int,
     epochs: List[mne.Epochs],
     plot: bool = True,
-    label: str = 'blink',
-    ch_type: str = 'eeg',
+    label: str = "blink",
+    ch_type: str = "eeg",
     threshold: float = 0.9,
 ) -> List[mne.Epochs]:
     """
@@ -197,13 +197,13 @@ def ICA_apply(
 
     plot : bool, optional
         Whether to plot the identified components (default=True)
-    
+
     label : str, optional
         Which label to apply (default='blink')
-    
+
     ch_type : str, optional
         Run on which data type (default='eeg')
-    
+
     threshold : float, optional
         Param threshold passed to corrmap. See corrmap documentation for details. (default=0.9)
 
@@ -511,7 +511,9 @@ def AR_local(
     ]
 
     if verbose:
-        for subject_id, (evoked_before_subj, evoked_after_AR_subj) in enumerate(zip(evoked_before, evoked_after_AR)):
+        for subject_id, (evoked_before_subj, evoked_after_AR_subj) in enumerate(
+            zip(evoked_before, evoked_after_AR)
+        ):
             fig, axes = plt.subplots(2, 1, figsize=(6, 6))
             for ax in axes:
                 ax.tick_params(axis="x", which="both", bottom="off", top="off")
@@ -525,9 +527,9 @@ def AR_local(
 
             evoked_after_AR_subj.pick_types(eeg=True, exclude=[])
             evoked_after_AR_subj.plot(exclude=[], axes=axes[1], ylim=ylim, show=False)
-            axes[1].set_title('After autoreject')
+            axes[1].set_title("After autoreject")
 
-            fig.suptitle(f"Subject {subject_id+1}")
+            fig.suptitle(f"Subject {subject_id + 1}")
             fig.tight_layout()
 
     return cleaned_epochs_AR, dic_AR

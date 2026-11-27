@@ -88,9 +88,7 @@ try:
             )
 
             od = cedalion.nirs.int2od(amp)
-            steps.append(
-                CedalionStep(od, PREPROCESS_STEP_OD, PREPROCESS_STEP_OD_DESC)
-            )
+            steps.append(CedalionStep(od, PREPROCESS_STEP_OD, PREPROCESS_STEP_OD_DESC))
 
             dpf = xr.DataArray(
                 [6.0, 6.0], dims="wavelength", coords={"wavelength": [760.0, 850.0]}
@@ -98,9 +96,7 @@ try:
 
             haemo = cedalion.nirs.beer_lambert(rec["amp"], rec.geo3d, dpf)
             steps.append(
-                CedalionStep(
-                    haemo, PREPROCESS_STEP_HAEMO, PREPROCESS_STEP_HAEMO_DESC
-                )
+                CedalionStep(haemo, PREPROCESS_STEP_HAEMO, PREPROCESS_STEP_HAEMO_DESC)
             )
 
             return steps

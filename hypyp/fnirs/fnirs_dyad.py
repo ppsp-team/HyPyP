@@ -31,6 +31,7 @@ PairChannelMatchType = (
 
 MIN_SECTION_LENGTH = 10
 
+
 class FNIRSDyad(BaseDyad):
     """
     The Dyad object is a pair of recordings (per subject) of an hyperscanning recording.
@@ -42,6 +43,7 @@ class FNIRSDyad(BaseDyad):
         label (str, optional): Custom label for the dyad. Defaults to `s1.label`-`s2.label`.
         is_pseudo (bool, optional): If the dyad is a permutated pair created for comparison. Used to track dyad "type" in results. Defaults to False.
     """
+
     s1: FNIRSRecording
     s2: FNIRSRecording
     label: str
@@ -53,8 +55,12 @@ class FNIRSDyad(BaseDyad):
     df: CoherenceDataFrame | None  # pandas dataframe from computed coherence
 
     def __init__(
-          self, s1: FNIRSRecording, s2: FNIRSRecording, label: str = "", is_pseudo: bool = False
-        ):
+        self,
+        s1: FNIRSRecording,
+        s2: FNIRSRecording,
+        label: str = "",
+        is_pseudo: bool = False,
+    ):
         self.s1 = s1
         self.s2 = s2
         self.wtcs = None
@@ -78,8 +84,8 @@ class FNIRSDyad(BaseDyad):
             if task_name in s2_tasks_names:
                 self.tasks.append(task)
                 found_tasks_names.append(task_name)
-    
-    @property 
+
+    @property
     def recordings(self) -> Tuple[FNIRSRecording, FNIRSRecording]:
         return (self.s1, self.s2)
 
@@ -123,7 +129,7 @@ class FNIRSDyad(BaseDyad):
         s2: FNIRSRecording,
         task_name: str,
         epoch_id: int,
-        is_intra_of: int|None,
+        is_intra_of: int | None,
         is_pseudo: bool,
         pairs: List[PairSignals],
     ):
@@ -196,8 +202,7 @@ class FNIRSDyad(BaseDyad):
                             is_pseudo=is_pseudo,
                         )
                     )
-            
-    
+
     def get_pairs(
         self,
         s1: FNIRSRecording,
@@ -438,7 +443,9 @@ class FNIRSDyad(BaseDyad):
 
         return CoherenceDataFrame.from_wtc_frame_rows(frame_rows)
 
-    def get_all_wtcs_as_ts_matrix(self, wtcs:list[WTC], window_size_seconds:float=None) -> np.ndarray:
+    def get_all_wtcs_as_ts_matrix(
+        self, wtcs: list[WTC], window_size_seconds: float = None
+    ) -> np.ndarray:
         # Make sure that all received belong together (are aligned)
         # We create one "row" per wtc, then the caller should np.nanmean them all
         # This way if we have multiple trial for a task they will be averaged
@@ -450,7 +457,7 @@ class FNIRSDyad(BaseDyad):
         for wtc in wtcs:
             if wtc.times[-1] > max_time:
                 max_time = wtc.times[-1]
-        
+
         n_ranges = len(wtcs[0].ranges_indices)
         n_ts = int(np.ceil(max_time / wtcs[0].dt)) + 1
         shape = (n_wtcs, n_ranges, n_ts)
@@ -464,15 +471,19 @@ class FNIRSDyad(BaseDyad):
             else:
                 # need to position in time the segment (probably due to missing data)
                 ts_start = int(wtc.times[0] / wtc.dt)
-            
+
             ts_end = ts_start + n_times
 
-            ts = wtc.get_as_time_series(window_size_seconds=window_size_seconds) # shape (n_ranges, len(wtc.times))
+            ts = wtc.get_as_time_series(
+                window_size_seconds=window_size_seconds
+            )  # shape (n_ranges, len(wtc.times))
             mat[wtc_idx, :, ts_start:ts_end] = ts
 
         return mat
 
-    def get_synchrony_time_series(self, window_size_seconds:float=None) -> SynchronyTimeSeries:
+    def get_synchrony_time_series(
+        self, window_size_seconds: float = None
+    ) -> SynchronyTimeSeries:
         wtcs_per_task: dict[str, list[WTC]] = dict()
         ret = SynchronyTimeSeries()
 
@@ -481,15 +492,19 @@ class FNIRSDyad(BaseDyad):
             if k not in wtcs_per_task.keys():
                 wtcs_per_task[k] = []
             wtcs_per_task[k].append(wtc)
-        
+
         for task, wtcs in wtcs_per_task.items():
             condition = task
             freq_ranges = wtcs[0].freq_ranges_str
             dt = wtcs[0].dt
-            mat = self.get_all_wtcs_as_ts_matrix(wtcs, window_size_seconds=window_size_seconds)
+            mat = self.get_all_wtcs_as_ts_matrix(
+                wtcs, window_size_seconds=window_size_seconds
+            )
             time_series_per_range = np.nanmean(mat, axis=0)
-            ret.add_condition(SynchronyForCondition(time_series_per_range, condition, freq_ranges, dt))
-        
+            ret.add_condition(
+                SynchronyForCondition(time_series_per_range, condition, freq_ranges, dt)
+            )
+
         return ret
 
     def reset(self):
@@ -602,9 +617,10 @@ class FNIRSDyad(BaseDyad):
 
     #
     # Plot connectogram (Proof of Concept)
-    # 
+    #
     def plot_coherence_connectogram_intra(
-        self, recording: FNIRSRecording, query: str | None = None, **kwargs):
+        self, recording: FNIRSRecording, query: str | None = None, **kwargs
+    ):
         df = self.df
         selector = df["is_intra"] == True
         df_filtered = df[selector]
@@ -649,6 +665,8 @@ class FNIRSDyad(BaseDyad):
 
         return plot_coherence_connectogram_split(pivot, title=title, **kwargs)
 
-    def plot_synchrony_time_series(self, ax=None, window_size_seconds:float=None):
-        synchronies = self.get_synchrony_time_series(window_size_seconds=window_size_seconds)
+    def plot_synchrony_time_series(self, ax=None, window_size_seconds: float = None):
+        synchronies = self.get_synchrony_time_series(
+            window_size_seconds=window_size_seconds
+        )
         synchronies.plot(ax=ax)

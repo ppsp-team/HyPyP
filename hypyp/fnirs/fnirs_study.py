@@ -13,6 +13,7 @@ from ..plots import (
     plot_coherence_connectogram_split,
 )
 
+
 class FNIRSStudy:
     dyads: List[FNIRSDyad]
     dyads_shuffled: List[FNIRSDyad] | None
@@ -164,6 +165,7 @@ class FNIRSStudy:
         """
         self.dyads_shuffled = None
         return self
+
     def get_dyads_shuffle(self) -> List[FNIRSDyad]:
         """
         Get a list of permutated recording pairs, useful for statistical analysis.

@@ -14,8 +14,6 @@ _CACHE_DIR = os.path.join(
 )
 
 
-# Template URL for downloading participant data
-DEMO_EEG_EPO_URL_TEMPLATE = "https://github.com/ppsp-team/HyPyP/blob/master/data/participant{}-epo.fif?raw=true"
 
 class DataBrowser:
     paths: List[str]

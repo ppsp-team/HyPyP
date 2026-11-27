@@ -175,8 +175,7 @@ class WTC:
 
                 if cursor_idx < n_periods and period_cut < self.periods[cursor_idx]:
                     # period cut is too small, skip
-                    continue # for loop, next period_cut
-                
+                    continue  # for loop, next period_cut
 
                 while cursor_idx < n_periods:
                     cursor_period = self.periods[cursor_idx]
@@ -187,7 +186,7 @@ class WTC:
                         low_idx = high_idx
                         break
                     cursor_idx += 1
-            
+
             # add one last for the remaining
             if len(ranges_indices) == 0:
                 ranges_indices.append((0, n_periods))
@@ -195,10 +194,9 @@ class WTC:
                 last_range_value = ranges_indices[-1][1]
                 if last_range_value < n_periods:
                     ranges_indices.append((last_range_value, n_periods))
-                
+
         return ranges_indices
-    
-    
+
     @property
     def freq_ranges_str(self):
         ret = []
@@ -281,13 +279,13 @@ class WTC:
 
     def _moving_average_1d(self, arr, window_size):
         kernel = np.ones(window_size) / window_size
-        return np.convolve(arr, kernel, mode='same') # keep same size array
+        return np.convolve(arr, kernel, mode="same")  # keep same size array
 
     def get_as_time_series(
-            self,
-            window_size_seconds: float = None,
-            disable_moving_window: bool = False,
-        ) -> np.ndarray:
+        self,
+        window_size_seconds: float = None,
+        disable_moving_window: bool = False,
+    ) -> np.ndarray:
         n_ts = self.wtc_masked.shape[1]
         n_ranges = len(self.ranges_indices)
         mat = np.zeros((n_ranges, n_ts))

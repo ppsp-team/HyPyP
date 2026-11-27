@@ -1,7 +1,8 @@
 from dataclasses import dataclass
 
+
 @dataclass
-class FreqBand():
+class FreqBand:
     name: str
     fmin: float
     fmax: float
@@ -13,8 +14,9 @@ class FreqBand():
             return self.fmax
         raise ValueError(f"key must be 0 or 1. Received {key}")
 
+
 @dataclass
-class FreqBands():
+class FreqBands:
     bands: list[FreqBand]
 
     def __init__(self, freq_bands_dict: dict):
@@ -23,7 +25,7 @@ class FreqBands():
             self.bands.append(FreqBand(k, v[0], v[1]))
 
     @staticmethod
-    def from_simple_min_max(fmin: float, fmax: float) -> 'FreqBands':
+    def from_simple_min_max(fmin: float, fmax: float) -> "FreqBands":
         name = f"{fmin}-{fmax}"
         return FreqBands({name: (fmin, fmax)})
 
@@ -33,7 +35,7 @@ class FreqBands():
         for band in self.bands:
             out[band.name] = [band.fmin, band.fmax]
         return out
-    
+
     def __getitem__(self, key) -> FreqBand:
         if isinstance(key, str):
             for band in self.bands:
@@ -41,15 +43,15 @@ class FreqBands():
                     return band
             raise ValueError(f"Cannot find frequency band with key '{key}'")
         return self.bands[key]
-    
+
     def __len__(self) -> int:
         return len(self.bands)
-    
+
     def __iter__(self):
         return iter(self.bands)
 
+
 # Typical frequency bands
-FREQ_BANDS_ALPHA_LOW_HIGH = FreqBands({
-    'Alpha-Low': [7.5, 11],
-    'Alpha-High': [11.5, 13]
-})
+FREQ_BANDS_ALPHA_LOW_HIGH = FreqBands(
+    {"Alpha-Low": [7.5, 11], "Alpha-High": [11.5, 13]}
+)

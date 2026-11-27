@@ -17,19 +17,19 @@ PREPROCESS_STEP_HAEMO_DESC = "Hemoglobin"
 PREPROCESS_STEP_HAEMO_FILTERED = "haemo_filtered"
 PREPROCESS_STEP_HAEMO_FILTERED_DESC = "Hemoglobin Band-pass Filtered"
 
+
 class FNIRSStep(BaseStep[mne.io.Raw]):
     @property
     def n_times(self):
         return self.obj.n_times
-        
+
     @property
     def sfreq(self):
         return self.obj.info["sfreq"]
-        
+
     @property
     def ch_names(self):
         return self.obj.ch_names
-        
+
     def plot(self, **kwargs):
         return self.obj.plot(**kwargs)
-

@@ -24,6 +24,7 @@ from ..utils import (
 from ..wavelet.cwt import CWT
 from ..wavelet.wtc import WTC
 
+
 class FNIRSRecording:
     """
     The Recording object encapsulates the logic around the recording for one participant.
