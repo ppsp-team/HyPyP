@@ -2,7 +2,8 @@ from abc import ABC, abstractmethod
 from typing import List, Generic, TypeVar
 
 # Generic type for underlying fnirs implementation (mne raw / cedalion recording)
-T = TypeVar('T')
+T = TypeVar("T")
+
 
 class BaseStep(ABC, Generic[T]):
     """
@@ -13,11 +14,12 @@ class BaseStep(ABC, Generic[T]):
         key (str): identifier for the step
         desc (str | None, optional): description of the setup. Defaults to "key" value.
     """
+
     obj: T
     name: str
     desc: str
 
-    def __init__(self, obj:T, name:str, desc:str|None=None):
+    def __init__(self, obj: T, name: str, desc: str | None = None):
         self.obj = obj
         self.name = name
         if desc is None:

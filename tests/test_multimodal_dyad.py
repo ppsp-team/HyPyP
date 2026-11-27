@@ -5,6 +5,7 @@ import logging
 import mne
 import numpy as np
 
+from hypyp import datasets
 from hypyp.multimodal.multimodal_dyad import MultimodalDyad
 from hypyp.eeg import EEGDyad
 from hypyp.fnirs import FNIRSDyad, FNIRSRecording
@@ -12,11 +13,11 @@ from hypyp.fnirs import FNIRSDyad, FNIRSRecording
 # avoid all the output from mne
 logging.disable()
 
-epo_file1 = os.path.join('data', 'participant1-epo.fif')
-epo_file2 = os.path.join('data', 'participant2-epo.fif')
+epo_file1 = datasets.eeg_epochs(participant=1)
+epo_file2 = datasets.eeg_epochs(participant=2)
 
-snirf_file1 = os.path.join('data', 'NIRS', 'DCARE_02_sub1.snirf')
-snirf_file2 = os.path.join('data', 'NIRS', 'DCARE_02_sub2.snirf')
+snirf_file1 = datasets.fnirs_dcare(subject=1)
+snirf_file2 = datasets.fnirs_dcare(subject=2)
 
 def get_test_eeg_dyad() -> EEGDyad:
     return EEGDyad.from_files(epo_file1, epo_file2)

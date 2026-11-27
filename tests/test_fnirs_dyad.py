@@ -6,6 +6,7 @@ import tempfile
 
 import numpy as np
 
+from hypyp import datasets
 from hypyp.fnirs.fnirs_study import FNIRSStudy
 from hypyp.wavelet.coherence_data_frame import CoherenceDataFrame
 from hypyp.wavelet.implementations.pywavelets_wavelet import ComplexMorletWavelet
@@ -14,10 +15,8 @@ from hypyp.fnirs.fnirs_dyad import FNIRSDyad
 from hypyp.fnirs.preprocessor.implementations.mne_preprocessor_raw_to_haemo import MnePreprocessorRawToHaemo
 from hypyp.utils import TASK_NEXT_EVENT, Task
 
-fif_file = './data/sub-110_session-1_pre.fif'
-snirf_file1 = './data/NIRS/DCARE_02_sub1.snirf'
-snirf_file2 = './data/NIRS/DCARE_02_sub2.snirf'
-fnirs_files = [fif_file, snirf_file1, snirf_file2]
+snirf_file1 = datasets.fnirs_dcare(subject=1)
+snirf_file2 = datasets.fnirs_dcare(subject=2)
 
 # avoid all the output from mne
 logging.disable()

@@ -5,7 +5,8 @@ import logging
 import mne
 import numpy as np
 
-from hypyp.eeg.eeg_dyad import EEGDyad, PREPROCESS_STEP_ICA_APPLY, PREPROCESS_STEP_RAW
+from hypyp import datasets
+from hypyp.eeg.eeg_dyad import EEGDyad, PREPROCESS_STEP_RAW
 from hypyp.signal.synthetic_signal import SyntheticSignal
 from hypyp.utils import generate_random_epoch
 from hypyp.dataclasses.freq_band import FreqBand, FreqBands
@@ -13,8 +14,8 @@ from hypyp.dataclasses.freq_band import FreqBand, FreqBands
 # avoid all the output from mne
 logging.disable()
 
-epo_file1 = os.path.join("data", "participant1-epo.fif")
-epo_file2 = os.path.join("data", "participant2-epo.fif")
+epo_file1 = datasets.eeg_epochs(participant=1)
+epo_file2 = datasets.eeg_epochs(participant=2)
 
 def get_test_dyad() -> EEGDyad:
     duration = 10.1

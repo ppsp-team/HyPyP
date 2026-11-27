@@ -2,41 +2,140 @@
 # coding=utf-8
 
 """
-Base classes and helper functions for connectivity metrics.
+Base classes, einsum helpers, optional-dependency probing, and the
+AUTO_PRIORITY benchmark dispatch table for the connectivity metrics.
 
-| Option | Description |
-| ------ | ----------- |
-| title           | base.py |
-| authors         | HyPyP Team |
-| date            | 2026-01-30 |
+This module is shared by every concrete metric in ``hypyp.sync``. It
+exposes:
+
+- ``BaseMetric`` — base class. Concrete metrics implement the
+  ``_compute_*`` methods (``_compute_numpy`` at least) and rely on the
+  shared backend-resolution, warning-fallback and dispatch logic.
+- ``multiply_conjugate``, ``multiply_conjugate_time``,
+  ``multiply_product`` — vectorised einsum kernels (numpy).
+- ``multiply_conjugate_torch``, ``multiply_conjugate_time_torch`` —
+  torch equivalents (only resolvable if torch is installed).
+- ``AUTO_PRIORITY`` — benchmark-driven backend lookup table per
+  ``{metric_name: {platform: [gpu_backend, fallback]}}``.
+- Capability flags ``TORCH_AVAILABLE``, ``MPS_AVAILABLE``,
+  ``CUDA_AVAILABLE``, ``NUMBA_AVAILABLE``, ``METAL_AVAILABLE``,
+  ``CUPY_AVAILABLE`` — probed at import time so concrete metric classes
+  don't have to retry.
+
+Design note
+-----------
+``AUTO_PRIORITY`` is intentionally kept as a Python dict (not
+externalised to a YAML file) for three reasons:
+
+1. The values are not user-tunable — they are derived from benchmarks
+   on Mac M4 Max (131 rows) and Narval A100 (111 rows) and need
+   re-derivation if the kernels change. Putting them in YAML would
+   wrongly suggest they are configuration knobs.
+2. The per-call ``priority=`` kwarg on ``get_metric`` already provides
+   the override path users actually need.
+3. The table is short (9 entries) and sits next to its rationale
+   comment block; a YAML file would split the explanation from the
+   data.
+
+If a future benchmark sweep changes the optimal backend, the change
+should be a code edit (with a tests/benchmarks update) — not a config
+change.
 """
 
 import warnings
-from abc import ABC, abstractmethod
+from abc import ABC
 from typing import Optional
 
 import numpy as np
 
 
 # Check optional dependency availability
+def _is_absent(exc: BaseException, package: str) -> bool:
+    """True if `exc` only says that the optional `package` is not installed.
+
+    Any other failure (a missing shared library, an incompatible version, an
+    error while probing a device) means the package is installed but
+    unusable, which deserves a warning instead of a silent fallback.
+    """
+    return isinstance(exc, ModuleNotFoundError) and exc.name == package
+
+
 try:
     import torch
+
     TORCH_AVAILABLE = True
     MPS_AVAILABLE = torch.backends.mps.is_available()
     CUDA_AVAILABLE = torch.cuda.is_available()
-except ImportError:
+except Exception as exc:
     TORCH_AVAILABLE = False
     MPS_AVAILABLE = False
     CUDA_AVAILABLE = False
+    if not _is_absent(exc, "torch"):
+        warnings.warn(
+            "torch is installed but could not be loaded "
+            f"({type(exc).__name__}: {exc}). The torch backends are disabled.",
+            UserWarning,
+        )
 
 try:
     import numba
+
     NUMBA_AVAILABLE = True
-except ImportError:
+except Exception as exc:
     NUMBA_AVAILABLE = False
+    if not _is_absent(exc, "numba"):
+        warnings.warn(
+            "numba is installed but could not be loaded "
+            f"({type(exc).__name__}: {exc}). The numba backend is disabled.",
+            UserWarning,
+        )
+
+# Custom kernel backends
+from .kernels import METAL_AVAILABLE, CUPY_AVAILABLE
 
 
-def multiply_conjugate(real: np.ndarray, imag: np.ndarray, transpose_axes: tuple) -> np.ndarray:
+# ---------------------------------------------------------------------------
+# Benchmark-driven GPU backend priority for optimization='auto'
+# ---------------------------------------------------------------------------
+# Compiled from Mac M4 Max (131 rows) and Narval A100 (111 rows) benchmarks.
+# Format: {metric_name: {platform: [gpu_backend_1, gpu_backend_2]}}
+# First available GPU backend in the list wins.
+#
+# 'auto' selects the best GPU backend only. Users choose CPU strategies
+# explicitly: optimization=None (numpy) or optimization='numba'.
+#
+# The priority can be overridden per-call via the `priority` parameter:
+#   get_metric('plv', optimization='auto', priority=['metal', 'torch'])
+#
+# Rationale:
+#   MPS — einsum metrics: torch wins (batched matrix ops via Apple MPS).
+#          sign-based/accorr: Metal custom kernels win (sign() and circular
+#          correlation are not vectorizable; torch OOMs at ≥512ch for PLI/wPLI).
+#          No Metal kernels for einsum metrics (torch_mps dominates at all scales).
+#   CUDA — cuda_kernel first for all metrics: torch_cuda is faster at small/
+#          medium scale but OOMs at realistic_hd (512ch) due to large
+#          intermediate tensors. cuda_kernel computes pairwise without
+#          materializing the full output tensor.
+AUTO_PRIORITY = {
+    # einsum metrics — torch wins on MPS, cuda_kernel safe-first on CUDA
+    # (torch OOMs at ≥512ch on CUDA; cuda_kernel computes pairwise)
+    "plv": {"mps": ["torch"], "cuda": ["cuda_kernel", "torch"]},
+    "ccorr": {"mps": ["torch"], "cuda": ["cuda_kernel", "torch"]},
+    "coh": {"mps": ["torch"], "cuda": ["cuda_kernel", "torch"]},
+    "imcoh": {"mps": ["torch"], "cuda": ["cuda_kernel", "torch"]},
+    "envcorr": {"mps": ["torch"], "cuda": ["cuda_kernel", "torch"]},
+    "powcorr": {"mps": ["torch"], "cuda": ["cuda_kernel", "torch"]},
+    # sign-based — custom kernels beat torch on both platforms
+    "pli": {"mps": ["metal", "torch"], "cuda": ["cuda_kernel", "torch"]},
+    "wpli": {"mps": ["metal", "torch"], "cuda": ["cuda_kernel", "torch"]},
+    # accorr — Metal wins on MPS (circular correlation), cuda_kernel safe on CUDA
+    "accorr": {"mps": ["metal", "torch"], "cuda": ["cuda_kernel", "torch"]},
+}
+
+
+def multiply_conjugate(
+    real: np.ndarray, imag: np.ndarray, transpose_axes: tuple
+) -> np.ndarray:
     """
     Computes the product of a complex array and its conjugate efficiently.
 
@@ -58,16 +157,23 @@ def multiply_conjugate(real: np.ndarray, imag: np.ndarray, transpose_axes: tuple
     -----
     Implements: product = (real x real.T + imag x imag.T) - i(real x imag.T - imag x real.T)
     """
-    formula = 'jilm,jimk->jilk'
-    product = np.einsum(formula, real, real.transpose(transpose_axes)) + \
-              np.einsum(formula, imag, imag.transpose(transpose_axes)) - 1j * \
-              (np.einsum(formula, real, imag.transpose(transpose_axes)) - \
-               np.einsum(formula, imag, real.transpose(transpose_axes)))
+    formula = "jilm,jimk->jilk"
+    product = (
+        np.einsum(formula, real, real.transpose(transpose_axes))
+        + np.einsum(formula, imag, imag.transpose(transpose_axes))
+        - 1j
+        * (
+            np.einsum(formula, real, imag.transpose(transpose_axes))
+            - np.einsum(formula, imag, real.transpose(transpose_axes))
+        )
+    )
 
     return product
 
 
-def multiply_conjugate_time(real: np.ndarray, imag: np.ndarray, transpose_axes: tuple) -> np.ndarray:
+def multiply_conjugate_time(
+    real: np.ndarray, imag: np.ndarray, transpose_axes: tuple
+) -> np.ndarray:
     """
     Computes the product of a complex array and its conjugate without collapsing time dimension.
 
@@ -88,16 +194,23 @@ def multiply_conjugate_time(real: np.ndarray, imag: np.ndarray, transpose_axes: 
     product : np.ndarray
         Product of the array and its complex conjugate with time dimension preserved
     """
-    formula = 'jilm,jimk->jilkm'
-    product = np.einsum(formula, real, real.transpose(transpose_axes)) + \
-              np.einsum(formula, imag, imag.transpose(transpose_axes)) - 1j * \
-              (np.einsum(formula, real, imag.transpose(transpose_axes)) - \
-               np.einsum(formula, imag, real.transpose(transpose_axes)))
+    formula = "jilm,jimk->jilkm"
+    product = (
+        np.einsum(formula, real, real.transpose(transpose_axes))
+        + np.einsum(formula, imag, imag.transpose(transpose_axes))
+        - 1j
+        * (
+            np.einsum(formula, real, imag.transpose(transpose_axes))
+            - np.einsum(formula, imag, real.transpose(transpose_axes))
+        )
+    )
 
     return product
 
 
-def multiply_product(real: np.ndarray, imag: np.ndarray, transpose_axes: tuple) -> np.ndarray:
+def multiply_product(
+    real: np.ndarray, imag: np.ndarray, transpose_axes: tuple
+) -> np.ndarray:
     """
     Computes the product of two complex arrays (not conjugate) efficiently.
 
@@ -118,28 +231,99 @@ def multiply_product(real: np.ndarray, imag: np.ndarray, transpose_axes: tuple) 
     product : np.ndarray
         Product of the array with itself (non-conjugate)
     """
-    formula = 'jilm,jimk->jilk'
-    product = np.einsum(formula, real, real.transpose(transpose_axes)) - \
-              np.einsum(formula, imag, imag.transpose(transpose_axes)) + 1j * \
-              (np.einsum(formula, real, imag.transpose(transpose_axes)) + \
-               np.einsum(formula, imag, real.transpose(transpose_axes)))
+    formula = "jilm,jimk->jilk"
+    product = (
+        np.einsum(formula, real, real.transpose(transpose_axes))
+        - np.einsum(formula, imag, imag.transpose(transpose_axes))
+        + 1j
+        * (
+            np.einsum(formula, real, imag.transpose(transpose_axes))
+            + np.einsum(formula, imag, real.transpose(transpose_axes))
+        )
+    )
 
     return product
 
 
+def multiply_conjugate_torch(c, s):
+    """
+    Compute z * conj(z) using torch tensors, collapsing time dimension.
+
+    Torch equivalent of :func:`multiply_conjugate`. Uses the einsum convention
+    ``e=epoch, f=freq, i=ch_row, j=ch_col, t=time``.
+
+    Parameters
+    ----------
+    c : torch.Tensor
+        Real part, shape (E, F, C, T).
+    s : torch.Tensor
+        Imaginary part, shape (E, F, C, T).
+
+    Returns
+    -------
+    torch.Tensor
+        Complex product, shape (E, F, C, C).
+    """
+    formula = "efit,efjt->efij"
+    import torch
+
+    return (torch.einsum(formula, c, c) + torch.einsum(formula, s, s)) - 1j * (
+        torch.einsum(formula, c, s) - torch.einsum(formula, s, c)
+    )
+
+
+def multiply_conjugate_time_torch(c, s):
+    """
+    Compute z * conj(z) using torch tensors, preserving time dimension.
+
+    Torch equivalent of :func:`multiply_conjugate_time`. Produces a 5D tensor
+    ``(E, F, C, C, T)`` — can be very large for high channel counts.
+
+    Parameters
+    ----------
+    c : torch.Tensor
+        Real part, shape (E, F, C, T).
+    s : torch.Tensor
+        Imaginary part, shape (E, F, C, T).
+
+    Returns
+    -------
+    torch.Tensor
+        Complex product, shape (E, F, C, C, T).
+    """
+    formula = "efit,efjt->efijt"
+    import torch
+
+    return (torch.einsum(formula, c, c) + torch.einsum(formula, s, s)) - 1j * (
+        torch.einsum(formula, c, s) - torch.einsum(formula, s, c)
+    )
+
+
 class BaseMetric(ABC):
     """
-    Abstract base class for connectivity metrics.
+    Base class for connectivity metrics.
 
-    All connectivity metrics should inherit from this class and implement
-    the compute method.
+    A metric inherits from this class, sets ``_dispatch_via_table = True`` and
+    implements ``_compute_numpy`` plus any of the optional ``_compute_numba``,
+    ``_compute_torch``, ``_compute_metal`` and ``_compute_cuda``. Backend
+    selection, capability checks and dispatch are then handled here.
+
+    A subclass of an existing metric that adds a ``_compute_*`` method for a
+    backend its parent does not implement must set ``_dispatch_via_table =
+    True`` itself for that method to be used.
+
+    A subclass that overrides ``compute`` and does not set the flag itself
+    follows the earlier contract, whether it derives from this class or from a
+    built-in metric: it is granted whatever backend is requested and
+    available, and is itself responsible for honouring ``self._backend``.
 
     Parameters
     ----------
     optimization : str, optional
         Optimization strategy for computation. Options:
         - None: standard numpy (default)
-        - 'auto': best available (torch > numba > numpy)
+        - 'auto': best backend for this metric and platform (see
+          ``_resolve_auto`` and ``AUTO_PRIORITY``)
         - 'numba': numba JIT compilation (falls back to numpy if unavailable)
         - 'torch': PyTorch with auto-detected GPU (falls back gracefully)
 
@@ -153,12 +337,202 @@ class BaseMetric(ABC):
 
     name: str = "base"
 
-    def __init__(self, optimization: Optional[str] = None):
-        self.optimization = optimization
-        self._backend, self._device = self._resolve_optimization(optimization)
+    #: Whether ``compute`` dispatches through ``_BACKEND_METHODS`` and backend
+    #: selection checks which ``_compute_*`` methods exist. ``None`` means
+    #: "inferred": yes, unless the class overrides ``compute``. The built-in
+    #: metrics override ``compute`` only to carry a docstring, so they set
+    #: the flag explicitly; so should a new metric written the same way.
+    #: The flag vouches for the ``compute`` of the class that sets it: a
+    #: descendant that overrides ``compute`` again may add backends of its
+    #: own there, so it is no longer capability-checked unless it sets the
+    #: flag too. Setting it back to ``None`` in a descendant does not restore
+    #: the inference: the nearest class of the MRO that sets ``True`` or
+    #: ``False`` decides.
+    _dispatch_via_table: Optional[bool] = None
 
-    @staticmethod
-    def _resolve_optimization(optimization: Optional[str] = None) -> tuple:
+    #: Maps a backend name to the method implementing it. This table is the
+    #: single source of truth for dispatch: ``compute`` looks the backend up
+    #: here, so an unrecognised backend raises ``ValueError`` instead of silently
+    #: falling through to numpy, and ``supports`` derives capability from the
+    #: methods a subclass actually defines rather than from a hand-kept list.
+    _BACKEND_METHODS = {
+        "numpy": "_compute_numpy",
+        "numba": "_compute_numba",
+        "torch": "_compute_torch",
+        "metal": "_compute_metal",
+        "cuda_kernel": "_compute_cuda",
+    }
+
+    #: Human-readable backend names, used in fallback warnings.
+    _BACKEND_LABELS = {
+        "numpy": "numpy",
+        "numba": "numba",
+        "torch": "torch",
+        "metal": "Metal",
+        "cuda_kernel": "CUDA",
+    }
+
+    def __init__(
+        self, optimization: Optional[str] = None, priority: Optional[list] = None
+    ):
+        self.optimization = optimization
+        self._priority = priority
+        self._backend, self._device = self._resolve_optimization(optimization, priority)
+
+    @classmethod
+    def supports(cls, backend: str) -> bool:
+        """
+        Whether this metric implements ``backend``.
+
+        Capability is derived from the presence of the corresponding
+        ``_compute_*`` method, so it cannot drift out of sync with the code.
+        Not every metric has every backend — Metal kernels exist only for the
+        sign-based metrics and ACCorr, because torch on MPS is faster for the
+        einsum metrics at every channel count (see ``AUTO_PRIORITY``).
+
+        A subclass written against the earlier contract, which overrides
+        ``compute`` and branches on ``self._backend`` itself, cannot be
+        inspected this way. Unless it sets ``_dispatch_via_table`` itself, it
+        is trusted with every known backend, exactly as before the capability
+        check existed. This holds for a subclass of a built-in metric too.
+
+        Parameters
+        ----------
+        backend : str
+            One of ``'numpy'``, ``'numba'``, ``'torch'``, ``'metal'``,
+            ``'cuda_kernel'``. An unknown name returns ``False``.
+
+        Returns
+        -------
+        bool
+            True if the metric can run on ``backend``.
+
+        Examples
+        --------
+        >>> from hypyp.sync import PLI, PLV
+        >>> PLI.supports('metal'), PLV.supports('metal')
+        (True, False)
+        """
+        method = cls._BACKEND_METHODS.get(backend)
+        if method is None:
+            return False
+        if not cls._checks_capability():
+            return True
+        return cls._implements(backend)
+
+    @classmethod
+    def _implements(cls, backend: str) -> bool:
+        """Whether the class has a real ``_compute_*`` method for ``backend``.
+
+        The default ``_compute_numpy`` of this class only raises, and a
+        non-callable attribute is a placeholder: neither is an implementation.
+
+        A backend also counts only if the class that adopted the table
+        dispatch (the one that sets ``_dispatch_via_table``) already had a
+        method for it. Before the table, the ``compute`` of each built-in
+        metric called a fixed set of ``_compute_*`` methods: a descendant
+        could override one of them, but a method it added for another backend
+        was never called. The 0.6 series changes no computed value, so such a
+        method stays unused until the descendant sets the flag itself.
+        """
+
+        def is_implementation(candidate) -> bool:
+            return callable(candidate) and (
+                candidate is not BaseMetric.__dict__["_compute_numpy"]
+            )
+
+        method = cls._BACKEND_METHODS.get(backend)
+        if not method or not is_implementation(getattr(cls, method, None)):
+            return False
+        owner, _ = cls._dispatch_owner()
+        if owner is None:
+            return True
+        # The flag may sit on a mixin: the class that adopted the dispatch is
+        # then the metric class that brought the mixin in.
+        adopters = [
+            k for k in cls.__mro__ if issubclass(k, BaseMetric) and owner in k.__mro__
+        ]
+        mro = cls.__mro__
+        for klass in mro[mro.index(adopters[-1]) :]:
+            if method in klass.__dict__:
+                # getattr, not __dict__: a classmethod or staticmethod is
+                # callable only once its descriptor is resolved.
+                return is_implementation(getattr(klass, method))
+        return False
+
+    @classmethod
+    def _dispatch_owner(cls) -> tuple:
+        """The nearest class of the MRO that sets ``_dispatch_via_table``, and
+        the value it sets; ``(None, None)`` when no class does."""
+        for klass in cls.__mro__:
+            flag = klass.__dict__.get("_dispatch_via_table")
+            if flag is not None:
+                return klass, flag
+        return None, None
+
+    @classmethod
+    def _dispatches_via_table(cls) -> bool:
+        """Whether ``BaseMetric.compute`` dispatches for this class.
+
+        Explicit when a class of the MRO sets ``_dispatch_via_table``.
+        Otherwise inferred: a class that overrides ``compute`` is taken to do
+        its own dispatch, as the contract was before ``compute`` became
+        concrete.
+        """
+        owner, flag = cls._dispatch_owner()
+        if owner is None:
+            return cls.compute is BaseMetric.compute
+        return flag
+
+    @classmethod
+    def _checks_capability(cls) -> bool:
+        """Whether backend selection may rely on the ``_compute_*`` methods.
+
+        True when the table dispatch is the only dispatch: the class uses it,
+        and ``compute`` has not been overridden below the class that set the
+        flag. A descendant that overrides ``compute`` again may handle
+        backends there that no ``_compute_*`` method reveals.
+        """
+        if not cls._dispatches_via_table():
+            return False
+        owner, _ = cls._dispatch_owner()
+        if owner is None:
+            return True
+        # The flag vouches for the compute that its owner resolves to, which
+        # the owner need not define itself (a mixin, or a metric that keeps
+        # the compute of this class). Compare the functions rather than the
+        # classes that hold them: a descendant that rebinds the very same
+        # function (``compute = PLV.compute``) has not changed the dispatch.
+        mro = cls.__mro__
+
+        def first_compute(classes: tuple):
+            # A flag owner placed after every class that defines compute (a
+            # mixin listed after BaseMetric) vouches for the table dispatch.
+            return next(
+                (k.__dict__["compute"] for k in classes if "compute" in k.__dict__),
+                BaseMetric.__dict__["compute"],
+            )
+
+        return first_compute(mro) is first_compute(mro[mro.index(owner) :])
+
+    @classmethod
+    def _cpu_fallback(cls) -> tuple:
+        """CPU backend used when no GPU backend can be selected: numba when it
+        is installed and the metric supports it, numpy otherwise.
+
+        A class that overrides ``compute`` is trusted with numba here, as it
+        was before the capability check: it may handle numba in its own
+        ``compute``. If it only delegates and no ``_compute_numba`` exists,
+        the dispatch computes in numpy with a warning.
+        """
+        if NUMBA_AVAILABLE and cls.supports("numba"):
+            return "numba", "cpu"
+        return "numpy", "cpu"
+
+    @classmethod
+    def _resolve_optimization(
+        cls, optimization: Optional[str] = None, priority: Optional[list] = None
+    ) -> tuple:
         """
         Resolves an optimization value to (backend, device).
 
@@ -171,63 +545,228 @@ class BaseMetric(ABC):
             Requested optimization strategy:
 
             - ``None``: standard numpy, no acceleration (default).
-            - ``'auto'``: best available backend — tries torch first, then
-              numba, then falls back to numpy. No warning is emitted.
+            - ``'auto'``: best available backend, selected per-metric from
+              the ``AUTO_PRIORITY`` table (compiled from benchmarks).
+              See ``_resolve_auto`` for details.
             - ``'numba'``: JIT-compiled loops via numba. Falls back to numpy
               with a UserWarning if numba is not installed.
             - ``'torch'``: PyTorch tensors with auto-detected GPU (see
               ``_resolve_torch`` for device priority). Falls back to numpy
               with a UserWarning if torch is not installed.
+            - ``'metal'``: Apple Metal compute shaders. Falls back to numpy
+              with a UserWarning if PyObjC Metal is not available.
+            - ``'cuda_kernel'``: Custom CUDA kernels via CuPy. Falls back
+              to numpy with a UserWarning if CuPy is not available.
+        priority : list of str, optional
+            Custom backend priority list for ``'auto'`` mode. Overrides
+            the default ``AUTO_PRIORITY`` table for this call.
+            Example: ``['metal', 'torch', 'numba']``.
 
         Returns
         -------
         backend : str
-            One of ``'numpy'``, ``'numba'``, ``'torch'``.
+            One of ``'numpy'``, ``'numba'``, ``'torch'``, ``'metal'``,
+            ``'cuda_kernel'``.
         device : str
             One of ``'cpu'``, ``'mps'``, ``'cuda'``.
 
         Notes
         -----
-        Fallback cascade for ``'auto'``:
-            torch (best available device) → numba → numpy
+        Fallback cascade for ``'auto'`` (per-metric, per-platform):
+            Iterates ``AUTO_PRIORITY[metric][platform]`` and returns the
+            first available backend the metric implements. An available
+            backend the metric does not implement ends the search in numpy
+            with a warning, unless the metric has no numpy implementation,
+            in which case the search goes on. Falls back to numba → numpy if no GPU backend
+            is available.
 
-        Fallback cascade for ``'torch'`` or ``'numba'`` when unavailable:
+        Fallback cascade for explicit backends when unavailable:
             requested backend → numpy (with UserWarning)
         """
         if optimization is None:
-            return 'numpy', 'cpu'
+            return "numpy", "cpu"
 
-        if optimization == 'auto':
-            if TORCH_AVAILABLE:
-                return BaseMetric._resolve_torch()
-            if NUMBA_AVAILABLE:
-                return 'numba', 'cpu'
-            return 'numpy', 'cpu'
+        if optimization == "auto":
+            return cls._resolve_auto(priority)
 
-        if optimization == 'numba':
+        if optimization not in ("numba", "torch", "metal", "cuda_kernel"):
+            raise ValueError(
+                f"Unknown optimization '{optimization}'. "
+                f"Options: None, 'auto', 'numba', 'torch', 'metal', 'cuda_kernel'"
+            )
+
+        # Capability before availability: a backend the machine can run is
+        # still useless if this metric has no implementation for it. Without
+        # this check the backend was accepted and dispatch quietly returned a
+        # numpy result — the caller believed they were on the GPU.
+        if not cls.supports(optimization):
+            label = cls._BACKEND_LABELS[optimization]
+            warnings.warn(
+                f"{cls.name!r} has no {label} implementation, falling back to "
+                f"numpy. Use optimization='auto' to select the best backend "
+                f"available for this metric.",
+                UserWarning,
+                stacklevel=3,
+            )
+            return "numpy", "cpu"
+
+        if optimization == "numba":
             if NUMBA_AVAILABLE:
-                return 'numba', 'cpu'
+                return "numba", "cpu"
             warnings.warn(
                 "numba not installed, falling back to numpy. "
-                "Install with: poetry install --with optim_numba",
-                UserWarning, stacklevel=3
+                'Install with: pip install "hypyp[numba]"',
+                UserWarning,
+                stacklevel=3,
             )
-            return 'numpy', 'cpu'
+            return "numpy", "cpu"
 
-        if optimization == 'torch':
+        if optimization == "torch":
             if TORCH_AVAILABLE:
-                return BaseMetric._resolve_torch()
+                return cls._resolve_torch()
             warnings.warn(
                 "torch not installed, falling back to numpy. "
-                "Install with: poetry install --with optim_torch",
-                UserWarning, stacklevel=3
+                'Install with: pip install "hypyp[torch]"',
+                UserWarning,
+                stacklevel=3,
             )
-            return 'numpy', 'cpu'
+            return "numpy", "cpu"
 
+        if optimization == "metal":
+            if METAL_AVAILABLE:
+                return "metal", "mps"
+            warnings.warn(
+                "PyObjC Metal not available, falling back to numpy. "
+                "Install with: pip install pyobjc-framework-Metal",
+                UserWarning,
+                stacklevel=3,
+            )
+            return "numpy", "cpu"
+
+        if optimization == "cuda_kernel":
+            if CUPY_AVAILABLE:
+                return "cuda_kernel", "cuda"
+            warnings.warn(
+                "CuPy not available, falling back to numpy. "
+                "Install with: pip install cupy-cuda12x",
+                UserWarning,
+                stacklevel=3,
+            )
+            return "numpy", "cpu"
+
+        # Unreachable: the membership test above already rejected any other
+        # value. Kept as a guard in case a backend is added to that tuple
+        # without a matching branch here.
         raise ValueError(
             f"Unknown optimization '{optimization}'. "
-            f"Options: None, 'auto', 'numba', 'torch'"
+            f"Options: None, 'auto', 'numba', 'torch', 'metal', 'cuda_kernel'"
         )
+
+    @classmethod
+    def _resolve_auto(cls, priority: Optional[list] = None) -> tuple:
+        """
+        Benchmark-driven backend selection, per metric and platform.
+
+        Uses the ``AUTO_PRIORITY`` table compiled from Mac M4 Max and
+        Narval A100 benchmarks. Iterates the priority list and returns
+        the first available backend the metric implements. An available
+        backend the metric does not implement ends the search in numpy with
+        a warning, unless the metric has no numpy implementation (see the
+        comment in the loop).
+
+        Parameters
+        ----------
+        priority : list of str, optional
+            Custom priority list overriding ``AUTO_PRIORITY`` for this call.
+
+        Returns
+        -------
+        backend : str
+            Selected backend name.
+        device : str
+            Associated device (``'cpu'``, ``'mps'``, or ``'cuda'``).
+
+        Notes
+        -----
+        Platform detection: MPS → 'mps', CUDA → 'cuda', else 'cpu'.
+        On CPU-only machines, warns and falls back to numba → numpy.
+        """
+        if MPS_AVAILABLE:
+            platform = "mps"
+        elif CUDA_AVAILABLE:
+            platform = "cuda"
+        else:
+            # No GPU — warn and fall back to CPU
+            warnings.warn(
+                "No GPU available. optimization='auto' selects the best GPU "
+                "backend. Use optimization='numba' for CPU parallelism or "
+                "optimization=None for numpy.",
+                UserWarning,
+                stacklevel=4,
+            )
+            return cls._cpu_fallback()
+
+        if priority is None:
+            priority = AUTO_PRIORITY.get(cls.name, {}).get(platform, [])
+
+        # Backends of the priority list this metric has no implementation for,
+        # remembered so the fallback warning can give the real reason.
+        unimplemented = []
+        available = {
+            "torch": TORCH_AVAILABLE,
+            "metal": METAL_AVAILABLE,
+            "cuda_kernel": CUPY_AVAILABLE,
+        }
+        for backend in priority:
+            if not cls.supports(backend):
+                label = cls._BACKEND_LABELS.get(backend)
+                # Earlier versions selected an available backend here even
+                # though the metric has no implementation for it, and the
+                # computation then ran in numpy without notice. The 0.6
+                # series does not change computed values, so the selection
+                # still ends in numpy, now with a warning. Moving on to the
+                # next backend of the list instead is left to 0.7.0.
+                # (A metric without a numpy implementation could not exist
+                # in those versions, so for it the search simply goes on.)
+                if label and available.get(backend) and cls._implements("numpy"):
+                    warnings.warn(
+                        f"{cls.name!r} has no {label} implementation: computing "
+                        f"with numpy, as earlier versions did silently. The "
+                        f"backends that follow in the priority list are not "
+                        f"tried.",
+                        UserWarning,
+                        stacklevel=4,
+                    )
+                    return "numpy", "cpu"
+                if label:
+                    unimplemented.append(label)
+                continue
+            if backend == "torch" and TORCH_AVAILABLE:
+                return cls._resolve_torch()
+            if backend == "metal" and METAL_AVAILABLE:
+                return "metal", "mps"
+            if backend == "cuda_kernel" and CUPY_AVAILABLE:
+                return "cuda_kernel", "cuda"
+
+        # No GPU backend from priority list available — fall back. When a
+        # backend was skipped for lack of an implementation, say so: "no GPU
+        # backend available" would be false on a machine that has one.
+        if unimplemented:
+            reason = (
+                f"{cls.name!r} has no {' or '.join(unimplemented)} "
+                f"implementation, and no GPU backend of the priority list "
+                f"is available on platform '{platform}'."
+            )
+        else:
+            reason = (
+                f"No GPU backend available for {cls.name!r} on platform '{platform}'."
+            )
+        warnings.warn(
+            f"{reason} Falling back to CPU.",
+            UserWarning,
+            stacklevel=4,
+        )
+        return cls._cpu_fallback()
 
     @staticmethod
     def _resolve_torch() -> tuple:
@@ -255,20 +794,121 @@ class BaseMetric(ABC):
         should apply a looser tolerance when MPS is the active device.
         """
         if MPS_AVAILABLE:
-            return 'torch', 'mps'
+            return "torch", "mps"
         if CUDA_AVAILABLE:
-            return 'torch', 'cuda'
-        warnings.warn(
-            "No GPU found, using torch on CPU",
-            UserWarning, stacklevel=4
-        )
-        return 'torch', 'cpu'
+            return "torch", "cuda"
+        warnings.warn("No GPU found, using torch on CPU", UserWarning, stacklevel=4)
+        return "torch", "cpu"
 
-    @abstractmethod
-    def compute(self, complex_signal: np.ndarray, n_samp: int,
-                transpose_axes: tuple) -> np.ndarray:
+    def compute(
+        self, complex_signal: np.ndarray, n_samp: int, transpose_axes: tuple
+    ) -> np.ndarray:
         """
-        Compute the connectivity metric.
+        Compute the connectivity metric on the resolved backend.
+
+        Dispatch is table-driven via ``_BACKEND_METHODS``: the backend chosen at
+        construction selects the ``_compute_*`` method to run. Subclasses
+        normally implement those methods and leave this one alone; a subclass
+        that overrides ``compute`` itself bypasses the dispatch and is
+        responsible for honouring ``self._backend``.
+
+        Parameters
+        ----------
+        complex_signal : np.ndarray
+            Complex analytic signals with shape (n_epochs, n_freq, 2*n_channels, n_times).
+        n_samp : int
+            Number of time samples.
+        transpose_axes : tuple
+            Axes to transpose for matrix multiplication.
+
+        Returns
+        -------
+        con : np.ndarray
+            Connectivity matrix with shape (n_epoch, n_freq, 2*n_ch, 2*n_ch).
+
+        Raises
+        ------
+        NotImplementedError
+            If the backend is numpy and the metric has no ``_compute_numpy``
+            (a metric may implement an accelerated backend alone, but then
+            cannot serve the default ``optimization=None``).
+        ValueError
+            If ``self._backend`` is not the name of a backend, or is a backend
+            the metric has no ``_compute_*`` method for while it has no numpy
+            implementation either. The message names the metric and the
+            backends it does implement.
+
+        Warns
+        -----
+        UserWarning
+            If ``self._backend`` is a known backend the metric has no
+            ``_compute_*`` method for. The computation then runs in numpy, as
+            the earlier hand-written ``if/elif`` chain of each metric did
+            without notice. Backend selection never produces this state for a
+            built-in metric; it arises when ``_backend`` is set by hand, or in
+            a subclass that overrides ``compute`` and delegates here.
+
+        Notes
+        -----
+        Output precision depends on the backend and on the metric. The Metal
+        kernels and torch on MPS compute in ``float32`` whatever the input;
+        for the other combinations see each metric.
+
+        A subclass of ``BaseMetric`` that does its own dispatch (see
+        ``_dispatch_via_table``) may call ``super().compute(...)`` from its own
+        ``compute``. The base method was then abstract with an empty body and
+        returned ``None``; it still does for such a subclass. A subclass of a
+        built-in metric that overrides ``compute`` and delegates to
+        ``super().compute(...)`` gets the table dispatch, which looks the
+        method up on the instance, so a ``_compute_*`` method it overrides is
+        used. A method it adds for a backend its parent does not implement is
+        used only if the subclass sets ``_dispatch_via_table`` itself;
+        otherwise the warning or errors above apply to that backend.
+        """
+        if not self._dispatches_via_table():
+            # Reached through super().compute() from a subclass that does its
+            # own dispatch: behave as the former abstract method did.
+            return None
+        if not self._implements(self._backend):
+            if self._backend == "numpy":
+                raise NotImplementedError(
+                    f"{type(self).__name__} must implement _compute_numpy "
+                    f"(or override compute)."
+                )
+            implemented = [b for b in self._BACKEND_METHODS if self._implements(b)]
+            if self._backend in self._BACKEND_METHODS and "numpy" in implemented:
+                # The per-metric if/elif chains this dispatch replaces ended
+                # in the numpy implementation. The 0.6 series changes no
+                # computed value, so a known backend without a method still
+                # computes in numpy, now with a warning.
+                warnings.warn(
+                    f"{self.name!r} has no "
+                    f"{self._BACKEND_LABELS.get(self._backend, self._backend)} "
+                    f"implementation: computing with numpy, as earlier "
+                    f"versions did silently.",
+                    UserWarning,
+                    stacklevel=2,
+                )
+                return self._compute_numpy(complex_signal, n_samp, transpose_axes)
+            raise ValueError(
+                f"{self.name!r} cannot run on backend {self._backend!r}. "
+                f"Backends implemented for this metric: {implemented}."
+            )
+        method = getattr(self, self._BACKEND_METHODS[self._backend])
+        return method(complex_signal, n_samp, transpose_axes)
+
+    def _compute_numpy(
+        self, complex_signal: np.ndarray, n_samp: int, transpose_axes: tuple
+    ) -> np.ndarray:
+        """
+        Reference implementation, in numpy.
+
+        Every metric should provide this: it is the correctness oracle the
+        accelerated backends are validated against, and the fallback target
+        whenever a requested backend is unavailable or unimplemented. It is
+        deliberately not an abstract method, so that a subclass written
+        against the earlier contract (its own ``compute``) can still be
+        instantiated; this default raises ``NotImplementedError``.
 
         Parameters
         ----------
@@ -284,4 +924,7 @@ class BaseMetric(ABC):
         con : np.ndarray
             Connectivity matrix with shape (n_epoch, n_freq, 2*n_ch, 2*n_ch).
         """
-        pass
+        raise NotImplementedError(
+            f"{type(self).__name__} must implement _compute_numpy "
+            f"(or override compute)."
+        )
