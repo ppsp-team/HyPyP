@@ -119,7 +119,6 @@ def pow(
         n_jobs=1,
     )
     spectrum = EpochsSpectrum(epochs, **kwargs)
-    print(spectrum.freqs)
     psds = spectrum.get_data()
     freq_list = spectrum.freqs
 
