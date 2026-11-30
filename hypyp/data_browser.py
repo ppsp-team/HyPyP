@@ -3,11 +3,7 @@ import os
 from pathlib import Path
 from zipfile import ZipFile
 
-import pooch
-import numpy as np
-import scipy.io
-
-from ..wavelet.pair_signals import PairSignals
+from hypyp.datasets import fnirs_samples
 
 # MNE-style cache directory — respects MNE_DATA env var, mirrors hypyp.datasets convention
 _CACHE_DIR = os.path.join(
@@ -80,31 +76,10 @@ class DataBrowser:
         unique.sort()
         return unique
 
-    def download_demo_dataset(self) -> str:
+    def download_demo_fnirs_dataset(self) -> str:
         """
-        Download a publicly available demo NIRS dataset of dyads recordings
-
-        Source: https://researchdata.ntu.edu.sg/dataset.xhtml?persistentId=doi:10.21979/N9/35DNCW
-
-        Returns:
-            str: the local path where the dataset has been downloaded
+        Download sample data
         """
-        extract_path = _CACHE_DIR
-        os.makedirs(extract_path, exist_ok=True)
-        zip_path = pooch.retrieve(
-            fname="fathers.zip",
-            url="https://researchdata.ntu.edu.sg/api/access/datafile/91950?gbrecs=true",
-            known_hash="md5:786e0c13caab4fc744b93070999dff63",
-            path=extract_path,
-            progressbar=True,
-        )
 
-        target_path = os.path.join(extract_path, "fathers")
-
-        if not os.path.exists(target_path):
-            with ZipFile(zip_path, "r") as zip:
-                print(f"Extracting to {extract_path}, (target: {target_path})")
-                zip.extractall(path=extract_path)
-
-        self.add_source(target_path)
-        return target_path
+        for f in fnirs_samples():
+            self.add_source(os.path.dirname(f))
