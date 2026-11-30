@@ -496,7 +496,7 @@ def test_cone_of_influence(wavelet):
     assert np.argmax(coi) == n // 2
     assert len(coi) == n
 
-    
+
 def test_period_ranges():
     signal1 = SyntheticSignal().add_noise()
     signal2 = SyntheticSignal().add_noise()
@@ -504,6 +504,7 @@ def test_period_ranges():
     wavelet = ComplexMorletWavelet(disable_caching=True, period_range=(5, 20))
     wtc = wavelet.wtc(pair, period_cuts=[10])
     assert len(wtc.ranges_indices) == 2
+
 
 def test_period_ranges_edge():
     signal1 = SyntheticSignal().add_noise()

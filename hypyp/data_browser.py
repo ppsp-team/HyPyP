@@ -14,7 +14,6 @@ _CACHE_DIR = os.path.join(
 )
 
 
-
 class DataBrowser:
     paths: List[str]
 

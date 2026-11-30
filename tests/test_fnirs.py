@@ -305,7 +305,9 @@ def test_load_raw_without_subject_info_gets_random_label():
     assert len(recording.subject_label) == 10
 
     # a second recording gets its own label
-    other = FNIRSRecording().load_raw(_raw_array_without_subject_info(), preprocess=False)
+    other = FNIRSRecording().load_raw(
+        _raw_array_without_subject_info(), preprocess=False
+    )
     assert other.subject_label != recording.subject_label
 
 
