@@ -68,7 +68,8 @@ class Connectivities:
                 range_axis_1 = slice((subject_idx * n_ch), ((subject_idx + 1) * n_ch))
                 range_axis_2 = range_axis_1
 
-                values = matrix[i, :, range_axis_1, range_axis_2]
+                # copy: zeroing the diagonal below must not modify the caller's matrix
+                values = matrix[i, :, range_axis_1, range_axis_2].copy()
                 for epoch_idx in range(values.shape[0]):
                     values[epoch_idx] -= np.diag(np.diag(values[epoch_idx]))
                 C = (values - np.mean(values[:])) / np.std(values[:])
@@ -134,7 +135,7 @@ class Connectivities:
         dfs.append(df_inter)
 
         for subject_id in [1, 2]:
-            conn = self.get_inter_for_freq_band(freq_band_name, subject_id)
+            conn = self.get_intra_for_freq_band(freq_band_name, subject_id)
             flat = conn.zscore.flatten()
             df_intra = pd.DataFrame(
                 {

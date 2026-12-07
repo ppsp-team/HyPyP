@@ -26,7 +26,7 @@ from hypyp.fnirs.preprocessor.implementations.mne_preprocessor_as_is import (
 from hypyp.utils import TASK_NEXT_EVENT, Task
 from hypyp import datasets
 
-fif_file = datasets.eeg_raw()
+fif_file = datasets.fnirs_raw()
 snirf_file1 = datasets.fnirs_dcare(subject=1)
 snirf_file2 = datasets.fnirs_dcare(subject=2)
 all_files = [fif_file, snirf_file1, snirf_file2]

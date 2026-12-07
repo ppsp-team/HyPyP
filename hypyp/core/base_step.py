@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+import warnings
 from typing import List, Generic, TypeVar
 
 # Generic type for underlying fnirs implementation (mne raw / cedalion recording)
@@ -26,6 +27,16 @@ class BaseStep(ABC, Generic[T]):
             self.desc = name
         else:
             self.desc = desc
+
+    @property
+    def key(self) -> str:
+        """Deprecated: use name"""
+        warnings.warn(
+            "BaseStep.key is deprecated, use BaseStep.name",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self.name
 
     @property
     @abstractmethod

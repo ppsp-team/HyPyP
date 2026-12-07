@@ -1,6 +1,7 @@
 from typing import List
 from pathlib import Path
 import re
+import warnings
 
 import numpy as np
 import mne
@@ -10,6 +11,7 @@ from scipy.spatial.distance import cdist
 
 from .preprocessor.base_preprocessor import BasePreprocessor, BaseStep
 from .preprocessor.implementations.mne_preprocessor_as_is import MnePreprocessorAsIs
+from .fnirs_step import PREPROCESS_STEP_BASE
 from ..dataclasses.channel_roi import ChannelROI
 from ..utils import (
     epochs_from_tasks,
@@ -273,6 +275,13 @@ class FNIRSRecording:
             BaseStep: an implementation of BaseStep class, depending on the preprocessor implementation
         """
         self._assert_is_preprocessed()
+        if key == "base":
+            warnings.warn(
+                'The first preprocess step is now named "raw" (PREPROCESS_STEP_BASE), "base" is deprecated',
+                DeprecationWarning,
+                stacklevel=2,
+            )
+            key = PREPROCESS_STEP_BASE
         for step in self.preprocess_steps:
             if step.name == key:
                 return step

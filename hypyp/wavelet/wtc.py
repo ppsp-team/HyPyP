@@ -1,4 +1,5 @@
 from typing import List, Tuple
+import warnings
 
 from matplotlib.figure import Figure
 import numpy as np
@@ -118,7 +119,7 @@ class WTC:
         self.label_roi1 = pair.label_roi1
         self.label_roi2 = pair.label_roi2
 
-        # These will not change when we downsample
+        # IMPORTANT: These will not change when we downsample
         dt = times[1] - times[0]
         self.dt = dt
         self.sfreq = 1 / dt
@@ -196,6 +197,26 @@ class WTC:
                     ranges_indices.append((last_range_value, n_periods))
 
         return ranges_indices
+
+    @property
+    def p_ranges(self):
+        """Deprecated: use ranges_indices"""
+        warnings.warn(
+            "WTC.p_ranges is deprecated, use WTC.ranges_indices",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self.ranges_indices
+
+    @property
+    def p_ranges_str(self):
+        """Deprecated: use freq_ranges_str"""
+        warnings.warn(
+            "WTC.p_ranges_str is deprecated, use WTC.freq_ranges_str",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self.freq_ranges_str
 
     @property
     def freq_ranges_str(self):
@@ -278,8 +299,23 @@ class WTC:
         self._compute_coherence_in_coi()
 
     def _moving_average_1d(self, arr, window_size):
-        kernel = np.ones(window_size) / window_size
-        return np.convolve(arr, kernel, mode="same")  # keep same size array
+        """
+        Centered moving average that skips undefined (NaN) values.
+
+        Each output value is the mean of the defined input values in its window.
+        Near the ends of the array the window is truncated instead of padded with zeros,
+        so the edges are not pulled towards 0. A value that is undefined in the input
+        stays undefined in the output, and does not spread to its neighbours.
+        """
+        arr = np.asarray(arr, dtype=float)
+        is_defined = ~np.isnan(arr)
+        kernel = np.ones(window_size)
+        sums = np.convolve(np.where(is_defined, arr, 0.0), kernel, mode="same")
+        counts = np.convolve(is_defined.astype(float), kernel, mode="same")
+        with np.errstate(invalid="ignore", divide="ignore"):
+            result = sums / counts
+        result[~is_defined] = np.nan
+        return result
 
     def get_as_time_series(
         self,
@@ -308,7 +344,9 @@ class WTC:
             return mat
 
         # make sure our window is at least 1 and not bigger than the data itself
-        window_size = min(n_ts, max(1, int(window_size_seconds * self.sfreq)))
+        # use the spacing of self.times, not self.dt: they differ after downsample_in_time()
+        times_dt = self.times[1] - self.times[0]
+        window_size = min(n_ts, max(1, int(window_size_seconds / times_dt)))
 
         return np.apply_along_axis(self._moving_average_1d, 1, mat, window_size)
 

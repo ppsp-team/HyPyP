@@ -8,9 +8,9 @@ import matplotlib.pyplot as plt
 @dataclass
 class SynchronyForCondition:
     time_series_per_range: np.ndarray
+    time_series_dt: float
     condition_name: str
     freq_bands: list[str]
-    dt: float
 
     @property
     def by_freq_band(self) -> Dict[str, np.ndarray]:
@@ -22,7 +22,7 @@ class SynchronyForCondition:
 
     @property
     def times(self):
-        return np.arange(self.time_series_per_range.shape[1]) * self.dt
+        return np.arange(self.time_series_per_range.shape[1]) * self.time_series_dt
 
     def plot(self, ax=None):
         if ax is None:
@@ -32,7 +32,12 @@ class SynchronyForCondition:
             # x = np.arange(s.shape[1]) * self.wtcs[0].dt
             ts = self.time_series_per_range[range_idx]
             ax.plot(self.times, ts, label=self.freq_bands[range_idx])
-        ax.set_title(f"Synchrony for condition '{self.condition_name}'")
+        if self.condition_name == '':
+            title = "Synchrony as time series"
+        else:
+            title = f"Synchrony as time series for condition '{self.condition_name}'"
+
+        ax.set_title(title)
         ax.set_xlabel("time (s)")
         ax.set_ylabel("synchrony [0-1]")
         ax.set_ylim((0, None))
@@ -59,9 +64,12 @@ class SynchronyTimeSeries:
     def __len__(self) -> SynchronyForCondition:
         return len(self.items)
 
-    def plot(self, ax=None):
-        if ax is None:
-            fig, ax = plt.subplots()
+    def plot(self, axes=None):
+        if axes is None:
+            fig, axes = plt.subplots(len(self.items), 1, sharex=True)
 
-        for s in self.items:
+        for ax, s in zip(np.atleast_1d(axes), self.items):
             s.plot(ax=ax)
+
+        return fig
+        

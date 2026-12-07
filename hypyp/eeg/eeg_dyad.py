@@ -18,6 +18,14 @@ from ..dataclasses.freq_band import FreqBands, FREQ_BANDS_ALPHA_LOW_HIGH
 from ..connectivity.connectivities import Connectivities
 from ..dataclasses.synchrony import SynchronyTimeSeries, SynchronyForCondition
 from ..core.base_dyad import BaseDyad
+from ..core.repr_html import (
+    html_list,
+    html_missing,
+    html_object,
+    html_section,
+    html_text,
+    html_yes_no,
+)
 from ..signal.complex_signal import ComplexSignal
 
 from ..utils import create_epochs, merge, split
@@ -26,7 +34,8 @@ from ..analyses import pow, compute_sync
 
 
 DEFAULT_EPOCHS_DURATION = 1
-CONDITION_NOT_SPECIFIED = "default"
+# The EEG code only supports one condition (unlike other modalities). Just use an empty string
+CONDITION_NOT_SPECIFIED = ""
 
 
 class EEGDyad(BaseDyad):
@@ -270,8 +279,8 @@ class EEGDyad(BaseDyad):
 
     def prep_ica_apply(
         self,
-        subject_idx: int,
-        component_idx: int,
+        template_subject_idx: int,
+        template_component_idx: int,
         label: str = "blink",
         ch_type: str = "eeg",
         threshold: float = 0.9,
@@ -288,8 +297,8 @@ class EEGDyad(BaseDyad):
         self.epos_add_step(
             ICA_apply(
                 self.icas,
-                subject_idx,
-                component_idx,
+                template_subject_idx,
+                template_component_idx,
                 self.epos,
                 plot=plot,
                 label=label,
@@ -411,7 +420,6 @@ class EEGDyad(BaseDyad):
 
         # Since we have discontinuities, prepare the final ts matrix with the biggest size and np.nan
         n_cols = max([self.epo1.selection[-1], self.epo2.selection[-1]]) + 1
-        # n_cols = connectivities.inter[0].values.shape[0]
 
         time_series_per_range = np.full((n_rows, n_cols), np.nan)
 
@@ -421,13 +429,23 @@ class EEGDyad(BaseDyad):
             res = np.nanmean(conn_inter_on_band.values, axis=(1, 2))
             time_series_per_range[row_idx, self.epo1.selection] = res
 
-        dt = self.epo1[0].times[-1] - self.epo1[0].times[0]
+        # get the step of each points on x axis for the synchrony (the time_series_dt)
+        events = self.epo1.events[:, 0]
+        selection = np.asarray(self.epo1.selection)
+        if len(events) < 2:
+            raise ValueError("Need at least 2 epochs to define a synchrony time axis")
+        steps = np.diff(events) / np.diff(selection)
+        if not np.allclose(steps, steps[0]):
+            raise ValueError(
+                "Epochs are not evenly spaced in time: cannot define a regular time axis for synchrony"
+            )
+        time_series_dt = steps[0] / self.epo1.info["sfreq"]
 
         return SynchronyForCondition(
             time_series_per_range=time_series_per_range,
+            time_series_dt=time_series_dt,
             condition_name=CONDITION_NOT_SPECIFIED,
             freq_bands=freq_bands,
-            dt=dt,
         )
 
     def get_synchrony_time_series(self, mode: str = None) -> SynchronyTimeSeries:
@@ -467,9 +485,13 @@ class EEGDyad(BaseDyad):
 
     def plot_psds(self) -> "EEGDyad":
         n_rows = len(self.psds) // 2
-        fig, axes = plt.subplots(n_rows, 2, figsize=(12, 12), sharey=True)
+        # squeeze=False keeps a 2D array of axes, even with a single frequency band
+        fig, axes = plt.subplots(
+            n_rows, 2, figsize=(12, 12), sharey=True, squeeze=False
+        )
 
-        for i, power in enumerate(self.psds[::-1]):
+        # self.psds is ordered [band0-subject1, band0-subject2, band1-subject1, ...]
+        for i, power in enumerate(self.psds):
             band_idx = i // 2
             subject_idx = i % 2
             subject_id = subject_idx + 1
@@ -482,36 +504,65 @@ class EEGDyad(BaseDyad):
         fig.suptitle("Average power in EEG Frequency Bands")
         return
 
-    def plot_synchrony_time_series(self, ax=None, mode=None):
-        # TODO must be checked properly
-        # INCOMPLETE
-
+    def plot_synchrony_time_series(self, mode=None):
         synchronies = self.get_synchrony_time_series(mode=mode)
+        fig = synchronies.plot()
+        return fig
 
-        if len(synchronies) > 1:
-            raise NotImplementedError(
-                "More than one condition has been computed. Plotting synchrony time series for many conditions is not implemented yet"
+    ### Rich display in Jupyter (same idea as mne's Info/Raw _repr_html_)
+    def _repr_html_(self) -> str:
+        general = [
+            ("Label", html_text(self.label)),
+            (
+                "Sampling frequency",
+                f"{self.sfreq:.2f} Hz" if self.sfreq > 0 else html_missing(),
+            ),
+        ]
+        if self.steps:
+            first, last = self.steps[0].epos, self.steps[-1].epos
+            general += [
+                (
+                    "Channels",
+                    f"s1: {len(first[0].ch_names)}, s2: {len(first[1].ch_names)}",
+                ),
+                ("Epochs initial", f"s1: {len(first[0])}, s2: {len(first[1])}"),
+                ("Epochs remaining", f"s1: {len(last[0])}, s2: {len(last[1])}"),
+            ]
+
+        preprocessing = [
+            ("Steps", html_list(step.name for step in self.steps)),
+            ("ICA computed", html_yes_no(self.is_icas_computed)),
+            ("ICA applied", html_list(self.icas_applied)),
+            (
+                "Autoreject applied",
+                html_yes_no(
+                    self.is_autoreject_applied,
+                    f"({self.dic_ar['dyad']:.1f}% rejected)"
+                    if self.is_autoreject_applied
+                    else "",
+                ),
+            ),
+        ]
+
+        analyses = [
+            ("PSD computed", html_yes_no(self.is_psds_computed)),
+        ]
+        if self.is_psds_computed:
+            analyses.append(
+                ("PSD bands", html_list(psd.band_name for psd in self.psds1))
             )
+        analyses += [
+            ("Complex signal computed", html_yes_no(self.is_complex_signal_computed)),
+            ("Connectivity computed", html_yes_no(self.is_connectivity_computed)),
+        ]
+        if self.is_connectivity_computed:
+            analyses.append(("Connectivity modes", html_list(self.connectivity_modes)))
 
-        return synchronies[0].plot(ax=ax)
-
-    ### Useful info when using print(dyad)
-    def __repr__(self):
-        nl = "\n"  # cannot have backslashes in multiline below
-        return f"""EEGDyad
-  label: {self.label}
-  sfreq: {self.sfreq}
-  n epochs initial: s1: {len(self.steps[0].epos[0])}, s2: {len(self.steps[0].epos[1])}
-  n epochs remaining: s1: {len(self.steps[-1].epos[0])}, s2: {len(self.steps[-1].epos[1])}
-  steps: 
-{nl.join([f"  - {step.name}" for step in self.steps])}
-  icas computed: {"yes" if self.is_icas_computed else "no"}
-  icas applied:
-{nl.join([f"  - {label}" for label in self.icas_applied])}
-  autoreject applied: {f"yes ({self.dic_ar['dyad']:.1f}% rejected)" if self.is_autoreject_applied else "no"}
-  psd computed: {"yes" if self.is_psds_computed else "no"}
-{nl.join([f"  - {psd.band_name}" for psd in self.psds1]) if self.is_psds_computed else ""}
-  complex signal computed: {"yes" if self.is_complex_signal_computed else "no"}
-  connectivity computed: {"yes" if self.is_connectivity_computed else "no"}
-{nl.join([f"  - {mode}" for mode in self.connectivity_modes])}
-"""
+        return html_object(
+            type(self).__name__,
+            [
+                html_section("General", general),
+                html_section("Preprocessing", preprocessing),
+                html_section("Analyses", analyses),
+            ],
+        )

@@ -4,6 +4,7 @@ import logging
 
 import mne
 import numpy as np
+import matplotlib.pyplot as plt
 
 from hypyp import datasets
 from hypyp.eeg.eeg_dyad import EEGDyad, PREPROCESS_STEP_RAW
@@ -13,6 +14,7 @@ from hypyp.dataclasses.freq_band import FreqBand, FreqBands
 
 # avoid all the output from mne
 logging.disable()
+plt.switch_backend('agg')
 
 epo_file1 = datasets.eeg_epochs(participant=1)
 epo_file2 = datasets.eeg_epochs(participant=2)
@@ -277,3 +279,61 @@ def test_synchrony_discontinuity():
     synchrony = synchronies[0]
 
     assert synchrony.time_series_per_range.shape[1] == count_before_drop
+
+
+def test_frequency_band_unpacking():
+    fmin, fmax = FreqBand("Alpha", 8, 12)
+    assert (fmin, fmax) == (8, 12)
+
+
+def test_synchrony_time_axis_back_to_back_epochs():
+    # get_test_dyad() cuts back-to-back 1 s epochs at 100 Hz: one value per second
+    dyad = get_test_dyad()
+    dyad.compute_complex_signal_freq_bands()
+    dyad.analyse_connectivity("plv", epochs_average=False)
+    synchrony = dyad.get_synchrony_time_series()[0]
+    assert synchrony.time_series_dt == 1.0
+    assert synchrony.times[-1] == len(dyad.epo1) - 1
+
+
+def test_synchrony_time_axis_overlapping_epochs():
+    # The sample epochs last 1 s but start every 0.5 s (250 samples at 500 Hz)
+    dyad = EEGDyad.from_files(epo_file1, epo_file2)
+    dyad.compute_complex_signal_freq_bands()
+    dyad.analyse_connectivity("plv", epochs_average=False)
+    synchrony = dyad.get_synchrony_time_series()[0]
+    assert synchrony.time_series_dt == 0.5
+
+
+def test_synchrony_time_axis_irregular_epochs():
+    dyad = get_test_dyad()
+    dyad.epos[0].events[3, 0] += 7
+    dyad.compute_complex_signal_freq_bands()
+    dyad.analyse_connectivity("plv", epochs_average=False)
+    with pytest.raises(ValueError):
+        dyad.get_synchrony_time_series()
+
+
+def test_plot_psds_labels():
+    import matplotlib.pyplot as plt
+
+    dyad = get_test_dyad()
+    bands = FreqBands({"Theta": [4, 7], "Alpha": [8, 12]})
+    dyad.analyse_pow(freq_bands=bands)
+    dyad.plot_psds()
+    # subplots come first in fig.axes, the heatmap colorbars are appended after them
+    axes = np.array(plt.gcf().axes[:4]).reshape(2, 2)
+    for band_idx, band in enumerate(bands):
+        for subject_idx in range(2):
+            title = axes[band_idx, subject_idx].get_title()
+            assert title.startswith(f"Subject {subject_idx + 1} / {band.name}")
+    plt.close("all")
+
+
+def test_plot_psds_single_band():
+    import matplotlib.pyplot as plt
+
+    dyad = get_test_dyad()
+    dyad.analyse_pow(freq_bands=FreqBands({"Alpha": [8, 12]}))
+    dyad.plot_psds()
+    plt.close("all")

@@ -12,7 +12,11 @@ class FreqBand:
             return self.fmin
         if key == 1:
             return self.fmax
-        raise ValueError(f"key must be 0 or 1. Received {key}")
+        # IndexError (not ValueError) so that `fmin, fmax = band` works
+        raise IndexError(f"key must be 0 or 1. Received {key}")
+
+    def __iter__(self):
+        return iter((self.fmin, self.fmax))
 
 
 @dataclass
@@ -41,7 +45,7 @@ class FreqBands:
             for band in self.bands:
                 if band.name == key:
                     return band
-            raise ValueError(f"Cannot find frequency band with key '{key}'")
+            raise IndexError(f"Cannot find frequency band with key '{key}'")
         return self.bands[key]
 
     def __len__(self) -> int:

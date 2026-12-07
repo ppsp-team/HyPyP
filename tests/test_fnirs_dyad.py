@@ -658,3 +658,82 @@ def test_synchrony_time_series_perfect_coherence():
     assert np.isnan(
         np.mean(synchronies.by_condition["task1"].time_series_per_range[3, :])
     )
+
+
+def _wtc_from_pair(t0, duration=20.0, sfreq=10.0, downsample=None):
+    from hypyp.wavelet.pair_signals import PairSignals
+
+    rng = np.random.default_rng(0)
+    n = int(duration * sfreq)
+    x = t0 + np.arange(n) / sfreq
+    wtc = ComplexMorletWavelet(disable_caching=True).wtc(
+        PairSignals(x, rng.normal(size=n), rng.normal(size=n))
+    )
+    if downsample is not None:
+        wtc.downsample_in_time(downsample)
+    return wtc
+
+
+def test_ts_matrix_places_downsampled_wtc_at_its_time():
+    # A WTC computed on 10 s .. 30 s, downsampled to one value every 0.4 s
+    wtc = _wtc_from_pair(t0=10.0, downsample=50)
+    dt = 0.4
+    dyad = FNIRSDyad(FNIRSRecording(), FNIRSRecording())
+    mat = dyad.get_all_wtcs_as_ts_matrix([wtc])
+    finite_times = np.where(np.isfinite(mat[0, 0]))[0] * dt
+    assert finite_times.min() >= 10.0 - dt
+    assert finite_times.max() <= 30.0 + dt
+    assert finite_times.max() - finite_times.min() > 10.0
+
+
+def test_ts_matrix_rejects_wtcs_with_different_time_steps():
+    dyad = FNIRSDyad(FNIRSRecording(), FNIRSRecording())
+    wtcs = [_wtc_from_pair(0.0), _wtc_from_pair(0.0, downsample=50)]
+    with pytest.raises(ValueError):
+        dyad.get_all_wtcs_as_ts_matrix(wtcs)
+
+
+def test_synchrony_time_series_time_axis_after_downsampling():
+    # task1 lasts 20 s: the synchrony time series must span about 20 s
+    recordings = get_test_recordings()
+    dyad = FNIRSDyad(*recordings)
+    dyad.compute_wtcs(ch_match=get_test_ch_match_one(), downsample=50)
+    synchrony = dyad.get_synchrony_time_series().by_condition["task1"]
+    finite = np.isfinite(synchrony.time_series_per_range[0])
+    times = synchrony.times[finite]
+    assert times.min() < 5
+    assert 15 < times.max() <= 21
+
+
+def test_deprecated_fnirs_names():
+    import hypyp.fnirs as fnirs
+    from hypyp.core.base_step import BaseStep
+    from hypyp.data_browser import DataBrowser
+    from hypyp.dataclasses.channel_roi import ChannelROI
+    from hypyp.fnirs.fnirs_step import FNIRSStep
+
+    expected = {
+        "Recording": FNIRSRecording,
+        "Dyad": FNIRSDyad,
+        "Study": FNIRSStudy,
+        "DataBrowser": DataBrowser,
+        "ChannelROI": ChannelROI,
+        "MneStep": FNIRSStep,
+        "BaseStep": BaseStep,
+    }
+    for old_name, new_class in expected.items():
+        with pytest.warns(DeprecationWarning):
+            assert getattr(fnirs, old_name) is new_class
+
+    with pytest.raises(AttributeError):
+        fnirs.DoesNotExist
+
+
+def test_deprecated_step_key_and_base_name():
+    recording = get_test_recording()
+    step = recording.preprocess_steps[0]
+    with pytest.warns(DeprecationWarning):
+        assert step.key == step.name
+    with pytest.warns(DeprecationWarning):
+        assert recording.get_preprocess_step("base") is step
+

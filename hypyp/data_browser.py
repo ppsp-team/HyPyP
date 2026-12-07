@@ -83,3 +83,6 @@ class DataBrowser:
 
         for f in fnirs_samples():
             self.add_source(os.path.dirname(f))
+
+    def download_demo_dataset(self) -> str:
+        raise RuntimeError("This has been removed. Use datasets.py instead to get data")
