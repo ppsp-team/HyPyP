@@ -41,9 +41,9 @@ class MultimodalDyad:
     def plot_synchrony_time_series(self):
         fig, axes = plt.subplots(2, 1, sharex=True)
         for i, ax, mod in zip(range(len(axes)), axes, ["eeg", "fnirs"]):
-            dyad_mod: BaseDyad = self.__getattribute__(mod)
-            if dyad_mod is not None:
-                dyad_mod.plot_synchrony_time_series(ax=ax)
+            dyad_modality: BaseDyad = self.__getattribute__(mod)
+            if dyad_modality is not None:
+                dyad_modality.plot_synchrony_time_series(ax=ax)
             ax.set_title(mod)
 
             if i < len(axes) - 1:

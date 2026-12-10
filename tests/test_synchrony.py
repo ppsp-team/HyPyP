@@ -16,7 +16,7 @@ def test_synchrony_for_task():
     mat = np.zeros((2, 100))
     mat[1, :] = 1
     synchronies = SynchronyTimeSeries(
-        [SynchronyForCondition(mat, "my_task", ["low", "high"], 0.1)]
+        [SynchronyForCondition(mat, 0.1, "my_task", ["low", "high"])]
     )
     assert synchronies.by_condition["my_task"].time_series_per_range.shape == mat.shape
 
@@ -27,6 +27,7 @@ def test_synchrony_for_task():
 
 
 def test_synchrony_times():
-    s = SynchronyForCondition(np.ones((2, 101)), "my_task", ["low", "high"], 0.1)
+    s = SynchronyForCondition(np.ones((2, 101)), 0.1, "my_task", ["low", "high"])
     assert s.times[0] == 0
     assert s.times[-1] == 10
+

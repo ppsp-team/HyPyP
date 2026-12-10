@@ -30,6 +30,7 @@ import pooch
 # ---------------------------------------------------------------------------
 # Registry — SHA256 checksums for all sample files.
 # These must be updated whenever files in HypypData are modified.
+# To get the checksum of a new file, run `sha256sum file_name`
 # ---------------------------------------------------------------------------
 
 _REGISTRY: dict[str, str] = {
@@ -47,6 +48,12 @@ _REGISTRY: dict[str, str] = {
         "sha256:d394ceaad064b5834fa621a40a68f83d4bde7bc036256a930819ff6ec0b5d438"
     ),
     # MNE .fif — raw
+    "mne/raw/eyes-closed-1.fif": (
+        "sha256:90128112d04f95c92158c824a765988ee8a44d122ac87cfdbf60593e41f1c9a6"
+    ),
+    "mne/raw/eyes-closed-2.fif": (
+        "sha256:fe8a0287e5e13fdaffc2f80f64a4451ed4e864c535fd28b6af581ec479eb53b7"
+    ),
     "mne/raw/sub-110_session-1_pre.fif": (
         "sha256:630e9ffa37b5f3ffd7eeaa7b99de5517d30137bc369e2cb58f5473687a3efa4d"
     ),
@@ -117,7 +124,7 @@ _REGISTRY: dict[str, str] = {
         "sha256:6a0aadef656270b1c44157a2de48ff4a698068df448342f19b02767cc728bff9"
     ),
     "fnirs/FCS01/parent/NIRS-2019-09-28_002.wl2": (
-        "sha256:df24789b494bfed,753f9d896477356e6b46a5354e3a4e121b3854a47c4db6c51"
+        "sha256:df24789b494bfed753f9d896477356e6b46a5354e3a4e121b3854a47c4db6c51"
     ),
     "fnirs/FCS01/parent/NIRS-2019-09-28_002.dat": (
         "sha256:284198339be721aa4db9b0278340a702a686efabbaabe24630b7de2c78d317d9"
@@ -257,6 +264,32 @@ def fnirs_raw() -> str:
     >>> raw = mne.io.read_raw_fif(datasets.fnirs_raw(), preload=True)
     """
     return fetch("mne/raw/sub-110_session-1_pre.fif")
+
+
+def eeg_raw_eyes_closed(participant: int = 1) -> str:
+    """
+    Fetch the raw eyes-closed EEG recording for a given participant.
+
+    Parameters
+    ----------
+    participant : int
+        Participant index (1 or 2). Default: 1.
+
+    Returns
+    -------
+    str
+        Local path to ``eyes-closed-{N}.fif``.
+
+    Example
+    -------
+    >>> import mne
+    >>> from hypyp import datasets
+    >>> raw1 = mne.io.read_raw_fif(datasets.eeg_raw_eyes_closed(1), preload=True)
+    >>> raw2 = mne.io.read_raw_fif(datasets.eeg_raw_eyes_closed(2), preload=True)
+    """
+    if participant not in (1, 2):
+        raise ValueError(f"participant must be 1 or 2, got {participant}")
+    return fetch(f"mne/raw/eyes-closed-{participant}.fif")
 
 
 def eeglab_epochs() -> str:

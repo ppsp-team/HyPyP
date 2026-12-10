@@ -68,7 +68,9 @@ class SynchronyTimeSeries:
         if axes is None:
             fig, axes = plt.subplots(len(self.items), 1, sharex=True)
 
-        for ax, s in zip(np.atleast_1d(axes), self.items):
+        axes = np.atleast_1d(axes)
+
+        for ax, s in zip(axes, self.items):
             s.plot(ax=ax)
 
-        return fig
+        return axes[0].get_figure()

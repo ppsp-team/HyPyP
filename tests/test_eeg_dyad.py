@@ -61,6 +61,20 @@ def test_dyad_epochs():
     assert len(dyad.epo1) == 5
     assert len(dyad.epo2) == 5
 
+    # 1010 samples, 101-sample epochs starting every 50 samples
+    dyad.create_epochs_from_raws(duration=1, overlap=0.5)
+    assert len(dyad.epo1) == 19
+    assert len(dyad.epo2) == 19
+
+
+def test_dyad_factory_from_raws_overlap():
+    template_dyad = get_test_dyad()
+    dyad = EEGDyad.from_raws(
+        template_dyad.raw1, template_dyad.raw2, epochs_duration=1, epochs_overlap=0.5
+    )
+    onsets = dyad.epo1.events[:, 0]
+    np.testing.assert_array_equal(np.diff(onsets), 50)
+
 
 def test_dyad_factory_from_raws():
     template_dyad = get_test_dyad()

@@ -113,6 +113,7 @@ class EEGDyad(BaseDyad):
         raw2: mne.io.Raw,
         label: str = None,
         epochs_duration: float = DEFAULT_EPOCHS_DURATION,
+        epochs_overlap: float = 0.0,
         verbose: bool = False,
     ) -> "EEGDyad":
         assert raw1.info["sfreq"] == raw2.info["sfreq"]
@@ -121,7 +122,9 @@ class EEGDyad(BaseDyad):
         self = EEGDyad(label)
         self.sfreq = raw1.info["sfreq"]
         self.raws = [raw1, raw2]
-        self.create_epochs_from_raws(epochs_duration, verbose=verbose)
+        self.create_epochs_from_raws(
+            epochs_duration, overlap=epochs_overlap, verbose=verbose
+        )
         self.align_epochs(verbose=verbose)
         return self
 
@@ -130,6 +133,7 @@ class EEGDyad(BaseDyad):
         raw_merge: mne.io.Raw,
         label: str = None,
         epochs_duration: float = DEFAULT_EPOCHS_DURATION,
+        epochs_overlap: float = 0.0,
         verbose: bool = False,
     ) -> "EEGDyad":
         self = EEGDyad(label)
@@ -137,7 +141,9 @@ class EEGDyad(BaseDyad):
             print(f"Loading EEGDyad from raw merge")
         self.sfreq = raw_merge.info["sfreq"]
         self.raws = split(raw_merge)
-        self.create_epochs_from_raws(epochs_duration, verbose=verbose)
+        self.create_epochs_from_raws(
+            epochs_duration, overlap=epochs_overlap, verbose=verbose
+        )
         return self
 
     def _assert_has_epochs(self):
@@ -247,15 +253,21 @@ class EEGDyad(BaseDyad):
         self.steps.append(EEGDyadStep(single_steps, name=name))
 
     def create_epochs_from_raws(
-        self, duration: float = DEFAULT_EPOCHS_DURATION, verbose: bool = False
+        self,
+        duration: float = DEFAULT_EPOCHS_DURATION,
+        overlap: float = 0.0,
+        verbose: bool = False,
     ) -> "EEGDyad":
-        list1, list2 = create_epochs([self.raw1], [self.raw2], duration)
+        list1, list2 = create_epochs(
+            [self.raw1], [self.raw2], duration, overlap=overlap
+        )
         epo1 = list1[0]
         epo2 = list2[0]
 
         if verbose:
             print(
-                f"Created {len(epo1)} and {len(epo2)} epochs of duration {DEFAULT_EPOCHS_DURATION} seconds"
+                f"Created {len(epo1)} and {len(epo2)} epochs of duration {duration} seconds"
+                f" with {overlap} seconds overlap"
             )
 
         self.epos_add_step([epo1, epo2], PREPROCESS_STEP_RAW)
@@ -504,9 +516,9 @@ class EEGDyad(BaseDyad):
         fig.suptitle("Average power in EEG Frequency Bands")
         return
 
-    def plot_synchrony_time_series(self, mode=None):
+    def plot_synchrony_time_series(self, mode=None, ax=None):
         synchronies = self.get_synchrony_time_series(mode=mode)
-        fig = synchronies.plot()
+        fig = synchronies.plot(axes=ax)
         return fig
 
     ### Rich display in Jupyter (same idea as mne's Info/Raw _repr_html_)
