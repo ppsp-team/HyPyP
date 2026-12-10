@@ -4,13 +4,10 @@ from ..dataclasses.synchrony import SynchronyTimeSeries
 
 
 class BaseDyad(ABC):
-    def __init__(self):
-        pass
+    def __init__(self): ...
 
     @abstractmethod
-    def get_synchrony_time_series() -> SynchronyTimeSeries:
-        pass
+    def get_synchrony_time_series() -> SynchronyTimeSeries: ...
 
     @abstractmethod
-    def plot_synchrony_time_series(self, ax):
-        pass
+    def plot_synchrony_time_series(self, ax): ...

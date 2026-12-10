@@ -14,7 +14,7 @@ from hypyp.dataclasses.freq_band import FreqBand, FreqBands
 
 # avoid all the output from mne
 logging.disable()
-plt.switch_backend('agg')
+plt.switch_backend("agg")
 
 epo_file1 = datasets.eeg_epochs(participant=1)
 epo_file2 = datasets.eeg_epochs(participant=2)

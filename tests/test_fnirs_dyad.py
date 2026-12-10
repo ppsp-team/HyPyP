@@ -736,4 +736,3 @@ def test_deprecated_step_key_and_base_name():
         assert step.key == step.name
     with pytest.warns(DeprecationWarning):
         assert recording.get_preprocess_step("base") is step
-

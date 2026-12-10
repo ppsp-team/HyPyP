@@ -520,7 +520,9 @@ class FNIRSDyad(BaseDyad):
             )
             time_series_per_range = np.nanmean(mat, axis=0)
             ret.add_condition(
-                SynchronyForCondition(time_series_per_range, time_series_dt, condition, freq_ranges)
+                SynchronyForCondition(
+                    time_series_per_range, time_series_dt, condition, freq_ranges
+                )
             )
 
         return ret

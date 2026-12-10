@@ -40,23 +40,19 @@ class BaseStep(ABC, Generic[T]):
 
     @property
     @abstractmethod
-    def n_times(self) -> int:
-        pass
+    def n_times(self) -> int: ...
 
     @property
     @abstractmethod
-    def sfreq(self) -> float:
-        pass
+    def sfreq(self) -> float: ...
 
     @property
     @abstractmethod
-    def ch_names(self) -> List[str]:
-        pass
+    def ch_names(self) -> List[str]: ...
 
     @property
     def duration(self) -> float:
         return self.n_times / self.sfreq
 
     @abstractmethod
-    def plot(self, **kwargs):
-        pass
+    def plot(self, **kwargs): ...

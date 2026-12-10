@@ -32,7 +32,7 @@ class SynchronyForCondition:
             # x = np.arange(s.shape[1]) * self.wtcs[0].dt
             ts = self.time_series_per_range[range_idx]
             ax.plot(self.times, ts, label=self.freq_bands[range_idx])
-        if self.condition_name == '':
+        if self.condition_name == "":
             title = "Synchrony as time series"
         else:
             title = f"Synchrony as time series for condition '{self.condition_name}'"
@@ -72,4 +72,3 @@ class SynchronyTimeSeries:
             s.plot(ax=ax)
 
         return fig
-        
