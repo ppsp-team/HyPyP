@@ -30,4 +30,3 @@ def test_synchrony_times():
     s = SynchronyForCondition(np.ones((2, 101)), 0.1, "my_task", ["low", "high"])
     assert s.times[0] == 0
     assert s.times[-1] == 10
-
