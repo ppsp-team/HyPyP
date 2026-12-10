@@ -1,4 +1,5 @@
 from typing import List, Tuple
+import warnings
 
 from matplotlib.figure import Figure
 import numpy as np
@@ -12,6 +13,7 @@ from ..utils import downsample_in_time
 from .cwt import CWT
 
 MASK_THRESHOLD = 0.5
+DEFAULT_TS_WINDOW_SIZE_SECONDS = 5
 
 
 class WTC:
@@ -117,7 +119,7 @@ class WTC:
         self.label_roi1 = pair.label_roi1
         self.label_roi2 = pair.label_roi2
 
-        # These will not change when we downsample
+        # IMPORTANT: These will not change when we downsample
         dt = times[1] - times[0]
         self.dt = dt
         self.sfreq = 1 / dt
@@ -161,41 +163,65 @@ class WTC:
         return self.cwts[1]
 
     @property
-    def p_ranges(self):
+    def ranges_indices(self):
+        n_periods = len(self.periods)
         if self.period_cuts is None:
             # single bin
-            p_ranges = [(0, len(self.periods))]
+            ranges_indices = [(0, n_periods)]
         else:
-            p_ranges = []
-            start_look_at = 0
-            for cut in self.period_cuts:
-                cursor = start_look_at
+            ranges_indices = []
+            low_idx = 0
+            for period_cut in self.period_cuts:
+                cursor_idx = low_idx
 
-                if cursor < len(self.periods) and cut < self.periods[cursor]:
-                    # skip
-                    continue
+                if cursor_idx < n_periods and period_cut < self.periods[cursor_idx]:
+                    # period cut is too small, skip
+                    continue  # for loop, next period_cut
 
-                while cursor < len(self.periods):
-                    if self.periods[cursor] > cut and cursor > start_look_at:
-                        p_ranges.append((start_look_at, cursor))
-                        start_look_at = cursor
+                while cursor_idx < n_periods:
+                    cursor_period = self.periods[cursor_idx]
+                    if cursor_period > period_cut and cursor_idx > low_idx:
+                        high_idx = cursor_idx
+                        ranges_indices.append((low_idx, high_idx))
+                        # next "low" is the last "high"
+                        low_idx = high_idx
                         break
-                    cursor += 1
+                    cursor_idx += 1
 
             # add one last for the remaining
-            if len(p_ranges) == 0:
-                p_ranges.append((0, len(self.periods)))
+            if len(ranges_indices) == 0:
+                ranges_indices.append((0, n_periods))
             else:
-                last_i = p_ranges[-1][1]
-                if last_i < len(self.periods):
-                    p_ranges.append((last_i, len(self.periods)))
+                last_range_value = ranges_indices[-1][1]
+                if last_range_value < n_periods:
+                    ranges_indices.append((last_range_value, n_periods))
 
-        return p_ranges
+        return ranges_indices
+
+    @property
+    def p_ranges(self):
+        """Deprecated: use ranges_indices"""
+        warnings.warn(
+            "WTC.p_ranges is deprecated, use WTC.ranges_indices",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self.ranges_indices
 
     @property
     def p_ranges_str(self):
+        """Deprecated: use freq_ranges_str"""
+        warnings.warn(
+            "WTC.p_ranges_str is deprecated, use WTC.freq_ranges_str",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self.freq_ranges_str
+
+    @property
+    def freq_ranges_str(self):
         ret = []
-        for p_start, p_end in self.p_ranges:
+        for p_start, p_end in self.ranges_indices:
             ret.append(
                 f"{self.frequencies[p_start]:.2f}Hz-{self.frequencies[p_end - 1]:.2f}Hz"
             )
@@ -240,7 +266,7 @@ class WTC:
 
         # loop over time bins and period bins
         for t_start, t_stop in self.t_ranges:
-            for p_start, p_stop in self.p_ranges:
+            for p_start, p_stop in self.ranges_indices:
                 wtc_bin = self.wtc_masked[p_start:p_stop, t_start:t_stop]
                 coherence_bin = np.mean(wtc_bin)
                 coherence_masked = np.mean(wtc_bin.mask)
@@ -273,26 +299,56 @@ class WTC:
         self._compute_coherence_in_coi()
 
     def _moving_average_1d(self, arr, window_size):
-        kernel = np.ones(window_size) / window_size
+        """
+        Centered moving average that skips undefined (NaN) values.
 
-        # replace the masked values by the closest correct value, to avoid edge effects
-        mask = np.array(arr.mask)
-        valid_indices = np.where(~arr.mask)[0]
-        if len(valid_indices) > 0:
-            arr[: valid_indices[0]] = arr[valid_indices[0]]
-            arr[valid_indices[-1] :] = arr[valid_indices[-1]]
-        result = np.convolve(arr, kernel, mode="same")  # keep same size array
-        return np.ma.masked_array(result, mask)
-
-    def get_as_time_series(self, window_size=10) -> np.ndarray:
-        p_ranges = self.p_ranges
-        data = np.ma.zeros((len(p_ranges), self.wtc_masked.shape[1]))
-        for i in range(len(p_ranges)):
-            p_start, p_stop = p_ranges[i]
-            data[i, :] = self.wtc_masked[p_start:p_stop].mean(axis=0)
-        # print(data.shape)
-        result = np.apply_along_axis(self._moving_average_1d, 1, data, window_size)
+        Each output value is the mean of the defined input values in its window.
+        Near the ends of the array the window is truncated instead of padded with zeros,
+        so the edges are not pulled towards 0. A value that is undefined in the input
+        stays undefined in the output, and does not spread to its neighbours.
+        """
+        arr = np.asarray(arr, dtype=float)
+        is_defined = ~np.isnan(arr)
+        kernel = np.ones(window_size)
+        sums = np.convolve(np.where(is_defined, arr, 0.0), kernel, mode="same")
+        counts = np.convolve(is_defined.astype(float), kernel, mode="same")
+        with np.errstate(invalid="ignore", divide="ignore"):
+            result = sums / counts
+        result[~is_defined] = np.nan
         return result
+
+    def get_as_time_series(
+        self,
+        window_size_seconds: float = None,
+        disable_moving_window: bool = False,
+    ) -> np.ndarray:
+        n_ts = self.wtc_masked.shape[1]
+        n_ranges = len(self.ranges_indices)
+        mat = np.zeros((n_ranges, n_ts))
+
+        if window_size_seconds is None:
+            window_size_seconds = DEFAULT_TS_WINDOW_SIZE_SECONDS
+
+        # for each range, squash all coherence values to get a time series for each range
+        for range_idx, range_indices in enumerate(self.ranges_indices):
+            range_start, range_end = range_indices
+            wtc_range_masked = self.wtc_masked[range_start:range_end]
+
+            # transform to np.nan, we don't want to keep masked values as they no longer make sense
+            wtc_range = wtc_range_masked.filled(np.nan)
+
+            # squash the values in range in individual time series
+            mat[range_idx, :] = np.nanmean(wtc_range, axis=0)
+
+        if disable_moving_window:
+            return mat
+
+        # make sure our window is at least 1 and not bigger than the data itself
+        # use the spacing of self.times, not self.dt: they differ after downsample_in_time()
+        times_dt = self.times[1] - self.times[0]
+        window_size = min(n_ts, max(1, int(window_size_seconds / times_dt)))
+
+        return np.apply_along_axis(self._moving_average_1d, 1, mat, window_size)
 
     @property
     def as_frame_rows(self) -> List[List]:

@@ -30,6 +30,7 @@ import pooch
 # ---------------------------------------------------------------------------
 # Registry — SHA256 checksums for all sample files.
 # These must be updated whenever files in HypypData are modified.
+# To get the checksum of a new file, run `sha256sum file_name`
 # ---------------------------------------------------------------------------
 
 _REGISTRY: dict[str, str] = {
@@ -40,7 +41,19 @@ _REGISTRY: dict[str, str] = {
     "mne/epochs/participant2-epo.fif": (
         "sha256:62f81ff5eca6be6bd6dd505f444e3bd9f8a1897653ab01c32db0626822128ed3"
     ),
+    "mne/epochs/participant3-epo.fif": (
+        "sha256:b4464cc3f9627b68d2fb78f3728098c50822e3c82cd944769bce569235216c64"
+    ),
+    "mne/epochs/participant4-epo.fif": (
+        "sha256:d394ceaad064b5834fa621a40a68f83d4bde7bc036256a930819ff6ec0b5d438"
+    ),
     # MNE .fif — raw
+    "mne/raw/eyes-closed-1.fif": (
+        "sha256:90128112d04f95c92158c824a765988ee8a44d122ac87cfdbf60593e41f1c9a6"
+    ),
+    "mne/raw/eyes-closed-2.fif": (
+        "sha256:fe8a0287e5e13fdaffc2f80f64a4451ed4e864c535fd28b6af581ec479eb53b7"
+    ),
     "mne/raw/sub-110_session-1_pre.fif": (
         "sha256:630e9ffa37b5f3ffd7eeaa7b99de5517d30137bc369e2cb58f5473687a3efa4d"
     ),
@@ -146,7 +159,9 @@ _REGISTRY: dict[str, str] = {
 # Pooch fetcher setup
 # ---------------------------------------------------------------------------
 
-_BASE_URL = "https://raw.githubusercontent.com/ppsp-team/HypypData/main/"
+_BASE_URL = os.environ.get(
+    "HYPYP_DATA_BASE_URL", "https://raw.githubusercontent.com/ppsp-team/HypypData/main/"
+)
 
 _CACHE_DIR = os.path.join(
     os.environ.get("MNE_DATA", os.path.expanduser("~/mne_data")),
@@ -227,9 +242,15 @@ def eeg_epochs(participant: int = 1) -> str:
     return fetch(f"mne/epochs/participant{participant}-epo.fif")
 
 
-def eeg_raw() -> str:
+def fnirs_raw() -> str:
     """
-    Fetch the raw EEG recording (sub-110, session 1, pre-condition).
+    Fetch the raw fNIRS recording (sub-110, session 1, pre-condition).
+
+    ch_names: S1_D2 hbo, S2_D1 hbo, S2_D2 hbo, S2_D3 hbo, S3_D1 hbo, S3_D3 ...
+    chs: 24 Oxyhemoglobin, 24 Deoxyhemoglobin
+    highpass: 0.0 Hz
+    lowpass: 0.4 Hz
+    sfreq: 5.0 Hz
 
     Returns
     -------
@@ -240,9 +261,35 @@ def eeg_raw() -> str:
     -------
     >>> import mne
     >>> from hypyp import datasets
-    >>> raw = mne.io.read_raw_fif(datasets.eeg_raw(), preload=True)
+    >>> raw = mne.io.read_raw_fif(datasets.fnirs_raw(), preload=True)
     """
     return fetch("mne/raw/sub-110_session-1_pre.fif")
+
+
+def eeg_raw_eyes_closed(participant: int = 1) -> str:
+    """
+    Fetch the raw eyes-closed EEG recording for a given participant.
+
+    Parameters
+    ----------
+    participant : int
+        Participant index (1 or 2). Default: 1.
+
+    Returns
+    -------
+    str
+        Local path to ``eyes-closed-{N}.fif``.
+
+    Example
+    -------
+    >>> import mne
+    >>> from hypyp import datasets
+    >>> raw1 = mne.io.read_raw_fif(datasets.eeg_raw_eyes_closed(1), preload=True)
+    >>> raw2 = mne.io.read_raw_fif(datasets.eeg_raw_eyes_closed(2), preload=True)
+    """
+    if participant not in (1, 2):
+        raise ValueError(f"participant must be 1 or 2, got {participant}")
+    return fetch(f"mne/raw/eyes-closed-{participant}.fif")
 
 
 def eeglab_epochs() -> str:
@@ -327,7 +374,7 @@ def fnirs_slow_breathing() -> str:
     -------
     >>> import hypyp.fnirs as fnirs
     >>> from hypyp import datasets
-    >>> rec = fnirs.Recording().load_file(datasets.fnirs_slow_breathing())
+    >>> rec = fnirs.FNIRSRecording().load_file(datasets.fnirs_slow_breathing())
     """
     return fetch("fnirs/samples/slow_breathing.snirf")
 
@@ -405,7 +452,7 @@ def fnirs_dcare(subject: int = 1) -> str:
     -------
     >>> import hypyp.fnirs as fnirs
     >>> from hypyp import datasets
-    >>> rec = fnirs.Recording().load_file(datasets.fnirs_dcare(subject=1))
+    >>> rec = fnirs.FNIRSRecording().load_file(datasets.fnirs_dcare(subject=1))
     """
     return fetch(f"fnirs/DCARE/DCARE_02_sub{subject}.snirf")
 
@@ -429,7 +476,7 @@ def fnirs_fcs01_parent() -> str:
     -------
     >>> import hypyp.fnirs as fnirs
     >>> from hypyp import datasets
-    >>> rec = fnirs.Recording().load_file(datasets.fnirs_fcs01_parent())
+    >>> rec = fnirs.FNIRSRecording().load_file(datasets.fnirs_fcs01_parent())
     """
     _FCS01_PARENT_FILES = [
         "fnirs/FCS01/parent/NIRS-2019-09-28_002.hdr",

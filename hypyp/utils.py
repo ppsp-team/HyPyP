@@ -27,7 +27,10 @@ from mne import create_info, EpochsArray
 
 
 def create_epochs(
-    raw_S1: List[mne.io.Raw], raw_S2: List[mne.io.Raw], duration: float
+    raw_S1: List[mne.io.Raw],
+    raw_S2: List[mne.io.Raw],
+    duration: float,
+    overlap: float = 0.0,
 ) -> Tuple[List[mne.Epochs], List[mne.Epochs]]:
     """
     Create epochs from continuous raw EEG data for two participants.
@@ -46,6 +49,11 @@ def create_epochs(
 
     duration : float
         Duration of each epoch in seconds
+
+    overlap : float, optional
+        Overlap between consecutive epochs in seconds (default 0.0, no
+        overlap). Consecutive epochs start ``duration - overlap`` seconds
+        apart. Must satisfy ``0 <= overlap < duration``.
 
     Returns
     -------
@@ -69,6 +77,8 @@ def create_epochs(
     >>> epochs_S1, epochs_S2 = create_epochs(raw_S1, raw_S2, duration=2.0)
     >>> print(f"Created {len(epochs_S1[0])} epochs for participant 1")
     >>> print(f"Created {len(epochs_S2[0])} epochs for participant 2")
+    >>> # 2-second epochs overlapping by 1 second
+    >>> epochs_S1, epochs_S2 = create_epochs(raw_S1, raw_S2, duration=2.0, overlap=1.0)
     """
 
     epoch_S1: List[mne.Epochs] = []
@@ -95,7 +105,7 @@ def create_epochs(
             stop=None,
             duration=duration,
             first_samp=True,
-            overlap=0.0,
+            overlap=overlap,
         )
         fixed_events2 = mne.make_fixed_length_events(
             raw2,
@@ -104,7 +114,7 @@ def create_epochs(
             stop=None,
             duration=duration,
             first_samp=True,
-            overlap=0.0,
+            overlap=overlap,
         )
 
         # epoching the events per time window

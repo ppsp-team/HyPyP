@@ -1,6 +1,7 @@
 from typing import List
 from pathlib import Path
 import re
+import warnings
 
 import numpy as np
 import mne
@@ -10,7 +11,8 @@ from scipy.spatial.distance import cdist
 
 from .preprocessor.base_preprocessor import BasePreprocessor, BaseStep
 from .preprocessor.implementations.mne_preprocessor_as_is import MnePreprocessorAsIs
-from .channel_roi import ChannelROI
+from .fnirs_step import PREPROCESS_STEP_BASE
+from ..dataclasses.channel_roi import ChannelROI
 from ..utils import (
     epochs_from_tasks,
     TASK_BEGINNING,
@@ -25,7 +27,7 @@ from ..wavelet.cwt import CWT
 from ..wavelet.wtc import WTC
 
 
-class Recording:
+class FNIRSRecording:
     """
     The Recording object encapsulates the logic around the recording for one participant.
     The preprocessing is run on the channels of the Recording
@@ -158,7 +160,7 @@ class Recording:
         # get in the reverse order so that the last step is first in list
         keys = []
         for i in range(len(self.preprocess_steps) - 1, -1, -1):
-            keys.append(self.preprocess_steps[i].key)
+            keys.append(self.preprocess_steps[i].name)
         return keys
 
     @property
@@ -167,7 +169,7 @@ class Recording:
         steps_dict = dict()
         for i in range(len(self.preprocess_steps) - 1, -1, -1):
             step = self.preprocess_steps[i]
-            steps_dict[step.key] = step.desc
+            steps_dict[step.name] = step.desc
         return steps_dict
 
     def _fill_subject_label(self):
@@ -202,7 +204,7 @@ class Recording:
             self: the Recording object itself. Useful for chaining operations
         """
         if preprocessor is None:
-            preprocessor = Recording.get_default_preprocessor()
+            preprocessor = FNIRSRecording.get_default_preprocessor()
 
         if not Path(filepath).is_file():
             raise RuntimeError(f"Cannot find file {filepath}")
@@ -237,7 +239,7 @@ class Recording:
             self: the Recording object itself. Useful for chaining operations
         """
         if preprocessor is None:
-            preprocessor = Recording.get_default_preprocessor()
+            preprocessor = FNIRSRecording.get_default_preprocessor()
 
         self.mne_raw = raw
         self._fill_subject_label()
@@ -273,8 +275,15 @@ class Recording:
             BaseStep: an implementation of BaseStep class, depending on the preprocessor implementation
         """
         self._assert_is_preprocessed()
+        if key == "base":
+            warnings.warn(
+                'The first preprocess step is now named "raw" (PREPROCESS_STEP_BASE), "base" is deprecated',
+                DeprecationWarning,
+                stacklevel=2,
+            )
+            key = PREPROCESS_STEP_BASE
         for step in self.preprocess_steps:
-            if step.key == key:
+            if step.name == key:
                 return step
 
         raise RuntimeError(f'No preprocess step named "{key}"')

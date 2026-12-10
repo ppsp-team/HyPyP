@@ -5,13 +5,23 @@ import warnings
 import numpy as np
 import pandas as pd
 
+from ..core.base_dyad import BaseDyad
+from ..core.repr_html import (
+    html_list,
+    html_missing,
+    html_object,
+    html_section,
+    html_text,
+    html_yes_no,
+)
 from ..wavelet.base_wavelet import BaseWavelet
 from ..wavelet.implementations.pywavelets_wavelet import ComplexMorletWavelet
 from ..wavelet.wtc import WTC
 from ..wavelet.pair_signals import PairSignals
 from ..wavelet.coherence_data_frame import CoherenceDataFrame
 from ..utils import TaskList, TASK_NAME_WHOLE_RECORD
-from .recording import Recording
+from ..dataclasses.synchrony import SynchronyTimeSeries, SynchronyForCondition
+from .fnirs_recording import FNIRSRecording
 from .preprocessor.base_preprocessor import BasePreprocessor
 from ..plots import (
     plot_wavelet_transform_weights,
@@ -30,7 +40,7 @@ PairChannelMatchType = (
 MIN_SECTION_LENGTH = 10
 
 
-class Dyad:
+class FNIRSDyad(BaseDyad):
     """
     The Dyad object is a pair of recordings (per subject) of an hyperscanning recording.
     Their recorded channels should be time aligned.
@@ -42,8 +52,8 @@ class Dyad:
         is_pseudo (bool, optional): If the dyad is a permutated pair created for comparison. Used to track dyad "type" in results. Defaults to False.
     """
 
-    s1: Recording
-    s2: Recording
+    s1: FNIRSRecording
+    s2: FNIRSRecording
     label: str
     is_pseudo: bool
     tasks: TaskList  # intersection of tasks of subject 1 and subject 2
@@ -53,7 +63,11 @@ class Dyad:
     df: CoherenceDataFrame | None  # pandas dataframe from computed coherence
 
     def __init__(
-        self, s1: Recording, s2: Recording, label: str = "", is_pseudo: bool = False
+        self,
+        s1: FNIRSRecording,
+        s2: FNIRSRecording,
+        label: str = "",
+        is_pseudo: bool = False,
     ):
         self.s1 = s1
         self.s2 = s2
@@ -64,7 +78,7 @@ class Dyad:
 
         self.label = label
         if self.label == "":
-            self.label = Dyad._get_label_from_recordings(s1, s2)
+            self.label = FNIRSDyad._get_label_from_recordings(s1, s2)
 
         # Intersect the tasks
         self.tasks = []
@@ -80,7 +94,7 @@ class Dyad:
                 found_tasks_names.append(task_name)
 
     @property
-    def recordings(self) -> Tuple[Recording, Recording]:
+    def recordings(self) -> Tuple[FNIRSRecording, FNIRSRecording]:
         return (self.s1, self.s2)
 
     @property
@@ -95,7 +109,7 @@ class Dyad:
         return self.wtcs is not None
 
     @staticmethod
-    def _get_label_from_recordings(s1: Recording, s2: Recording) -> str:
+    def _get_label_from_recordings(s1: FNIRSRecording, s2: FNIRSRecording) -> str:
         return f"{s1.subject_label}-{s2.subject_label}"
 
     def preprocess(self, preprocessor: BasePreprocessor):
@@ -119,8 +133,8 @@ class Dyad:
         s2_ch_names: List[str],
         s1_task_data: np.ndarray,
         s2_task_data: np.ndarray,
-        s1: Recording,
-        s2: Recording,
+        s1: FNIRSRecording,
+        s2: FNIRSRecording,
         task_name: str,
         epoch_id: int,
         is_intra_of: int | None,
@@ -199,8 +213,8 @@ class Dyad:
 
     def get_pairs(
         self,
-        s1: Recording,
-        s2: Recording,
+        s1: FNIRSRecording,
+        s2: FNIRSRecording,
         label_dyad: str | None = None,
         ch_match: PairChannelMatchType | None = None,
         is_intra_of: int | None = None,
@@ -437,6 +451,82 @@ class Dyad:
 
         return CoherenceDataFrame.from_wtc_frame_rows(frame_rows)
 
+    @staticmethod
+    def get_common_times_dt(wtcs: list[WTC]) -> float:
+        """
+        Time step shared by the times of all the received WTCs.
+
+        Raises:
+            ValueError: if the WTCs do not have the same time step, for example when
+                        downsample_in_time() reduced them by different factors
+        """
+        dts = np.array([wtc.times[1] - wtc.times[0] for wtc in wtcs])
+        if not np.allclose(dts, dts[0], rtol=1e-6, atol=0):
+            raise ValueError(
+                f"The WTCs do not share the same time step ({np.unique(dts)}), they cannot be placed on a common time axis. "
+                "This happens when downsample_in_time() is applied to WTCs of different lengths."
+            )
+        return float(dts[0])
+
+    def get_all_wtcs_as_ts_matrix(
+        self, wtcs: list[WTC], window_size_seconds: float = None
+    ) -> np.ndarray:
+        # Make sure that all received belong together (are aligned)
+        # We create one "row" per wtc, then the caller should np.nanmean them all
+        # This way if we have multiple trial for a task they will be averaged
+        # and segments are well aligned too
+
+        # Every WTC must share the same time step to fit on a common time grid.
+        # Use the spacing of wtc.times, not wtc.dt: they differ after downsample_in_time()
+        dt = FNIRSDyad.get_common_times_dt(wtcs)
+
+        # position each segment on the grid from its start time (segments can start later
+        # than 0, e.g. a task that does not start at 0 or a section after missing data)
+        ts_starts = [int(round(wtc.times[0] / dt)) for wtc in wtcs]
+        n_ts = max(ts_start + len(wtc.times) for ts_start, wtc in zip(ts_starts, wtcs))
+
+        n_ranges = len(wtcs[0].ranges_indices)
+        mat = np.full((len(wtcs), n_ranges, n_ts), np.nan)
+
+        # fill the matrix with time series
+        for wtc_idx, (wtc, ts_start) in enumerate(zip(wtcs, ts_starts)):
+            ts_end = ts_start + len(wtc.times)
+
+            ts = wtc.get_as_time_series(
+                window_size_seconds=window_size_seconds
+            )  # shape (n_ranges, len(wtc.times))
+            mat[wtc_idx, :, ts_start:ts_end] = ts
+
+        return mat
+
+    def get_synchrony_time_series(
+        self, window_size_seconds: float = None
+    ) -> SynchronyTimeSeries:
+        wtcs_per_task: dict[str, list[WTC]] = dict()
+        ret = SynchronyTimeSeries()
+
+        for wtc in self.wtcs:
+            k = wtc.task
+            if k not in wtcs_per_task.keys():
+                wtcs_per_task[k] = []
+            wtcs_per_task[k].append(wtc)
+
+        for task, wtcs in wtcs_per_task.items():
+            condition = task
+            freq_ranges = wtcs[0].freq_ranges_str
+            time_series_dt = FNIRSDyad.get_common_times_dt(wtcs)
+            mat = self.get_all_wtcs_as_ts_matrix(
+                wtcs, window_size_seconds=window_size_seconds
+            )
+            time_series_per_range = np.nanmean(mat, axis=0)
+            ret.add_condition(
+                SynchronyForCondition(
+                    time_series_per_range, time_series_dt, condition, freq_ranges
+                )
+            )
+
+        return ret
+
     def reset(self):
         self.s1.intra_wtcs = None
         self.s2.intra_wtcs = None
@@ -549,7 +639,7 @@ class Dyad:
     # Plot connectogram (Proof of Concept)
     #
     def plot_coherence_connectogram_intra(
-        self, recording: Recording, query: str | None = None, **kwargs
+        self, recording: FNIRSRecording, query: str | None = None, **kwargs
     ):
         df = self.df
         selector = df["is_intra"] == True
@@ -594,3 +684,80 @@ class Dyad:
             title = f"{self.s1.subject_label} / {self.s2.subject_label}"
 
         return plot_coherence_connectogram_split(pivot, title=title, **kwargs)
+
+    def plot_synchrony_time_series(self, ax=None, window_size_seconds: float = None):
+        synchronies = self.get_synchrony_time_series(
+            window_size_seconds=window_size_seconds
+        )
+        synchronies.plot(axes=ax)
+
+    ### Useful info when using print(dyad)
+    @property
+    def _dyad_type(self) -> str:
+        if self.is_intra:
+            return "intra-subject"
+        if self.is_pseudo:
+            return "pseudo dyad"
+        return "dyad"
+
+    @staticmethod
+    def _recording_summary(recording: FNIRSRecording) -> dict:
+        raw = recording.mne_raw
+        return {
+            "subject": recording.subject_label,
+            "file": recording.filepath,
+            "sfreq": raw.info["sfreq"] if raw is not None else None,
+            "n_channels": len(raw.ch_names) if raw is not None else None,
+            "duration": raw.times[-1] if raw is not None and len(raw.times) else None,
+            "n_rois": len(recording.ordered_roi_names),
+            "steps": (
+                [step.name for step in recording.preprocess_steps]
+                if recording.is_preprocessed
+                else []
+            ),
+        }
+
+    ### Rich display in Jupyter (same idea as mne's Info/Raw _repr_html_)
+    def _repr_html_(self) -> str:
+        general = [
+            ("Label", html_text(self.label)),
+            ("Type", html_text(self._dyad_type)),
+            ("Tasks", html_list(task.name for task in self.tasks)),
+        ]
+
+        sections = [html_section("General", general)]
+        for name, recording in (("Subject 1", self.s1), ("Subject 2", self.s2)):
+            info = self._recording_summary(recording)
+            rows = [("Subject label", html_text(info["subject"]))]
+            if info["sfreq"] is None:
+                rows.append(("Data", html_missing("no data loaded")))
+            else:
+                rows += [
+                    (
+                        "File",
+                        html_text(info["file"])
+                        if info["file"]
+                        else html_missing("loaded from mne raw"),
+                    ),
+                    ("Sampling frequency", f"{info['sfreq']:.2f} Hz"),
+                    ("Channels", html_text(info["n_channels"])),
+                    ("Duration", f"{info['duration']:.1f} s"),
+                    ("ROIs", html_text(info["n_rois"])),
+                    ("Preprocess steps", html_list(info["steps"])),
+                ]
+            sections.append(html_section(name, rows, open_=False))
+
+        analyses = [("WTC computed", html_yes_no(self.is_wtc_computed))]
+        if self.is_wtc_computed:
+            analyses.append(("Channel pairs", html_text(len(self.wtcs))))
+        analyses.append(
+            (
+                "Coherence dataframe",
+                f"{len(self.df)} rows"
+                if self.df is not None
+                else html_missing("not computed"),
+            )
+        )
+        sections.append(html_section("Analyses", analyses))
+
+        return html_object(type(self).__name__, sections)

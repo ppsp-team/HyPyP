@@ -2,7 +2,8 @@ import pytest
 
 import numpy as np
 
-from hypyp.signal import SyntheticSignal
+from hypyp.signal.synthetic_signal import SyntheticSignal
+from hypyp.wavelet.wtc import WTC
 from hypyp.wavelet.pair_signals import PairSignals
 from hypyp.wavelet.base_wavelet import BaseWavelet
 from hypyp.wavelet.implementations.pywavelets_wavelet import (
@@ -494,3 +495,90 @@ def test_cone_of_influence(wavelet):
     assert coi[0] < coi[1]
     assert np.argmax(coi) == n // 2
     assert len(coi) == n
+
+
+def test_period_ranges():
+    signal1 = SyntheticSignal().add_noise()
+    signal2 = SyntheticSignal().add_noise()
+    pair = PairSignals(signal1.x, signal1.y, signal2.y)
+    wavelet = ComplexMorletWavelet(disable_caching=True, period_range=(5, 20))
+    wtc = wavelet.wtc(pair, period_cuts=[10])
+    assert len(wtc.ranges_indices) == 2
+
+
+def test_period_ranges_edge():
+    signal1 = SyntheticSignal().add_noise()
+    signal2 = SyntheticSignal().add_noise()
+    pair = PairSignals(signal1.x, signal1.y, signal2.y)
+    wavelet = ComplexMorletWavelet(disable_caching=True, period_range=(5, 20))
+    # make sure we stop exactly at our period if the last cut is exactly the same as the highest value of the range
+    wtc = wavelet.wtc(pair, period_cuts=[10, 20])
+    assert len(wtc.ranges_indices) == 2
+
+
+def _pair(t0=0.0, duration=20.0, sfreq=10.0, identical=False, seed=0):
+    rng = np.random.default_rng(seed)
+    n = int(duration * sfreq)
+    x = t0 + np.arange(n) / sfreq
+    y1 = np.sin(2 * np.pi * 0.5 * x) + 0.5 * rng.normal(size=n)
+    y2 = y1.copy() if identical else rng.normal(size=n)
+    return PairSignals(x, y1, y2)
+
+
+def test_wtc_time_series_identical_signals_is_one():
+    # The coherence of a signal with itself is exactly 1 everywhere, so its
+    # smoothed time series must be 1 wherever it is defined, edges included
+    wtc = ComplexMorletWavelet(disable_caching=True).wtc(
+        _pair(identical=True), period_cuts=[3, 5]
+    )
+    ts = wtc.get_as_time_series()
+    assert np.isfinite(ts).any()
+    np.testing.assert_allclose(ts[np.isfinite(ts)], 1.0, atol=1e-6)
+
+
+def test_wtc_moving_average_keeps_undefined_values_undefined():
+    wtc = ComplexMorletWavelet(disable_caching=True).wtc(_pair())
+    arr = np.ones(20)
+    arr[[0, 1, 10]] = np.nan
+    res = wtc._moving_average_1d(arr, 5)
+    np.testing.assert_array_equal(np.isnan(res), np.isnan(arr))
+    np.testing.assert_allclose(res[np.isfinite(res)], 1.0)
+
+
+def test_wtc_time_series_window_is_in_seconds_after_downsampling():
+    wtc = ComplexMorletWavelet(disable_caching=True).wtc(_pair())
+    wtc.downsample_in_time(50)  # 200 samples at 10 Hz -> 50 samples, 0.4 s apart
+    assert wtc.times[1] - wtc.times[0] == pytest.approx(0.4)
+
+    raw = wtc.get_as_time_series(disable_moving_window=True)
+    smoothed = wtc.get_as_time_series(window_size_seconds=2.2)  # 5 samples of 0.4 s
+    half = 2
+    checked = 0
+    for i in range(half, raw.shape[1] - half):
+        window = raw[0, i - half : i + half + 1]
+        if np.all(np.isfinite(window)):
+            assert smoothed[0, i] == pytest.approx(np.mean(window))
+            checked += 1
+    assert checked > 10
+
+
+def test_wtc_times_keep_pair_time_offset():
+    wtc = ComplexMorletWavelet(disable_caching=True).wtc(_pair(t0=10.0))
+    assert wtc.times[0] == pytest.approx(10.0)
+    np.testing.assert_allclose(np.diff(wtc.times), 0.1)
+
+
+def test_periods_end_exactly_at_requested_range():
+    periods = ComplexMorletWavelet(
+        disable_caching=True, period_range=(5, 20)
+    ).get_periods()
+    assert periods[0] == pytest.approx(5)
+    assert periods[-1] == 20
+
+
+def test_wtc_deprecated_range_names():
+    wtc = ComplexMorletWavelet(disable_caching=True).wtc(_pair(), period_cuts=[3, 5])
+    with pytest.warns(DeprecationWarning):
+        assert wtc.p_ranges == wtc.ranges_indices
+    with pytest.warns(DeprecationWarning):
+        assert wtc.p_ranges_str == wtc.freq_ranges_str
