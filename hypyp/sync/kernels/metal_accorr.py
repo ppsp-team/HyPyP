@@ -15,7 +15,13 @@ from functools import lru_cache
 import numpy as np
 
 from . import METAL_AVAILABLE
-from ._metal_dispatch import make_const_buffer, _autorelease_pool, _get_command_queue
+from ._metal_dispatch import (
+    _autorelease_pool,
+    _get_command_queue,
+    check_completed,
+    make_const_buffer,
+    require_buffer,
+)
 
 if METAL_AVAILABLE:
     import Metal
@@ -139,28 +145,45 @@ def accorr_metal(complex_signal: np.ndarray) -> np.ndarray:
     n_pairs = len(idx_i)
 
     # Metal buffers — extended layout for ACCorr
-    buf_s = device.newBufferWithBytes_length_options_(
-        s_flat.tobytes(), s_flat.nbytes, Metal.MTLResourceStorageModeShared
+    buf_s = require_buffer(
+        device.newBufferWithBytes_length_options_(
+            s_flat.tobytes(), s_flat.nbytes, Metal.MTLResourceStorageModeShared
+        ),
+        s_flat.nbytes,
     )
-    buf_c = device.newBufferWithBytes_length_options_(
-        c_flat.tobytes(), c_flat.nbytes, Metal.MTLResourceStorageModeShared
+    buf_c = require_buffer(
+        device.newBufferWithBytes_length_options_(
+            c_flat.tobytes(), c_flat.nbytes, Metal.MTLResourceStorageModeShared
+        ),
+        c_flat.nbytes,
     )
-    buf_angle = device.newBufferWithBytes_length_options_(
-        angle_flat.tobytes(), angle_flat.nbytes, Metal.MTLResourceStorageModeShared
+    buf_angle = require_buffer(
+        device.newBufferWithBytes_length_options_(
+            angle_flat.tobytes(), angle_flat.nbytes, Metal.MTLResourceStorageModeShared
+        ),
+        angle_flat.nbytes,
     )
     out_nbytes = n_ef * C * C * 4
-    buf_out = device.newBufferWithLength_options_(
-        out_nbytes, Metal.MTLResourceStorageModeShared
+    buf_out = require_buffer(
+        device.newBufferWithLength_options_(
+            out_nbytes, Metal.MTLResourceStorageModeShared
+        ),
+        out_nbytes,
     )
-    buf_pi = device.newBufferWithBytes_length_options_(
-        idx_i.tobytes(), idx_i.nbytes, Metal.MTLResourceStorageModeShared
+    buf_pi = require_buffer(
+        device.newBufferWithBytes_length_options_(
+            idx_i.tobytes(), idx_i.nbytes, Metal.MTLResourceStorageModeShared
+        ),
+        idx_i.nbytes,
     )
-    buf_pj = device.newBufferWithBytes_length_options_(
-        idx_j.tobytes(), idx_j.nbytes, Metal.MTLResourceStorageModeShared
+    buf_pj = require_buffer(
+        device.newBufferWithBytes_length_options_(
+            idx_j.tobytes(), idx_j.nbytes, Metal.MTLResourceStorageModeShared
+        ),
+        idx_j.nbytes,
     )
 
-    # Constant buffers held in named locals so they can be released in the
-    # finally block (passing them inline to setBuffer would leak them).
+    # Constant buffers, one uint32 each.
     buf_n_ef = make_const_buffer(device, n_ef)
     buf_n_ch = make_const_buffer(device, C)
     buf_n_t = make_const_buffer(device, T)
@@ -168,51 +191,38 @@ def accorr_metal(complex_signal: np.ndarray) -> np.ndarray:
 
     # Dispatch — wrapped in an autorelease pool so the autoreleased command
     # buffer / encoder are reclaimed each call (see the module docstring).
-    try:
-        with _autorelease_pool():
-            queue = _get_command_queue(device)
-            cmd_buffer = queue.commandBuffer()
-            encoder = cmd_buffer.computeCommandEncoder()
+    with _autorelease_pool():
+        queue = _get_command_queue(device)
+        cmd_buffer = queue.commandBuffer()
+        encoder = cmd_buffer.computeCommandEncoder()
 
-            encoder.setComputePipelineState_(pipeline)
-            encoder.setBuffer_offset_atIndex_(buf_s, 0, 0)
-            encoder.setBuffer_offset_atIndex_(buf_c, 0, 1)
-            encoder.setBuffer_offset_atIndex_(buf_angle, 0, 2)
-            encoder.setBuffer_offset_atIndex_(buf_out, 0, 3)
-            encoder.setBuffer_offset_atIndex_(buf_pi, 0, 4)
-            encoder.setBuffer_offset_atIndex_(buf_pj, 0, 5)
-            encoder.setBuffer_offset_atIndex_(buf_n_ef, 0, 6)
-            encoder.setBuffer_offset_atIndex_(buf_n_ch, 0, 7)
-            encoder.setBuffer_offset_atIndex_(buf_n_t, 0, 8)
-            encoder.setBuffer_offset_atIndex_(buf_n_pairs, 0, 9)
+        encoder.setComputePipelineState_(pipeline)
+        encoder.setBuffer_offset_atIndex_(buf_s, 0, 0)
+        encoder.setBuffer_offset_atIndex_(buf_c, 0, 1)
+        encoder.setBuffer_offset_atIndex_(buf_angle, 0, 2)
+        encoder.setBuffer_offset_atIndex_(buf_out, 0, 3)
+        encoder.setBuffer_offset_atIndex_(buf_pi, 0, 4)
+        encoder.setBuffer_offset_atIndex_(buf_pj, 0, 5)
+        encoder.setBuffer_offset_atIndex_(buf_n_ef, 0, 6)
+        encoder.setBuffer_offset_atIndex_(buf_n_ch, 0, 7)
+        encoder.setBuffer_offset_atIndex_(buf_n_t, 0, 8)
+        encoder.setBuffer_offset_atIndex_(buf_n_pairs, 0, 9)
 
-            total_threads = n_ef * n_pairs
-            threads_per_group = min(256, pipeline.maxTotalThreadsPerThreadgroup())
+        total_threads = n_ef * n_pairs
+        threads_per_group = min(256, pipeline.maxTotalThreadsPerThreadgroup())
 
-            encoder.dispatchThreads_threadsPerThreadgroup_(
-                Metal.MTLSize(total_threads, 1, 1),
-                Metal.MTLSize(threads_per_group, 1, 1),
-            )
-            encoder.endEncoding()
+        encoder.dispatchThreads_threadsPerThreadgroup_(
+            Metal.MTLSize(total_threads, 1, 1),
+            Metal.MTLSize(threads_per_group, 1, 1),
+        )
+        encoder.endEncoding()
 
-            cmd_buffer.commit()
-            cmd_buffer.waitUntilCompleted()
+        cmd_buffer.commit()
+        cmd_buffer.waitUntilCompleted()
+        check_completed(cmd_buffer)
 
-            out_ptr = buf_out.contents()
-            membuf = out_ptr.as_buffer(out_nbytes)
-            result = np.frombuffer(membuf, dtype=np.float32).copy().reshape(n_ef, C, C)
+        out_ptr = buf_out.contents()
+        membuf = out_ptr.as_buffer(out_nbytes)
+        result = np.frombuffer(membuf, dtype=np.float32).copy().reshape(n_ef, C, C)
 
-        return result.reshape(E, F, C, C)
-    finally:
-        # Release every owned Metal buffer to prevent GPU memory growth —
-        # the data buffers and the four const buffers alike.
-        buf_s.release()
-        buf_c.release()
-        buf_angle.release()
-        buf_out.release()
-        buf_pi.release()
-        buf_pj.release()
-        buf_n_ef.release()
-        buf_n_ch.release()
-        buf_n_t.release()
-        buf_n_pairs.release()
+    return result.reshape(E, F, C, C)
