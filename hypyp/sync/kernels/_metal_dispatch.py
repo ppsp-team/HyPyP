@@ -36,6 +36,11 @@ Failures
 A buffer the device cannot allocate (``new...`` returns ``None``) and a
 command buffer that does not complete both raise instead of returning the
 zero-initialised output buffer as if it were a result.
+
+Every index the kernels compute is a 32-bit unsigned integer. An input too
+large for that range is refused before dispatch (issue #298), because the
+index would wrap around silently and the kernel would write the values of
+one slice over another while the command buffer still reports success.
 """
 
 import contextlib
@@ -62,6 +67,55 @@ if METAL_AVAILABLE:
         _autorelease_pool = contextlib.nullcontext
 else:  # pragma: no cover - only exercised without PyObjC Metal
     _autorelease_pool = contextlib.nullcontext
+
+
+# The kernels index their buffers with Metal's 32-bit ``uint``. The largest
+# element count they address is ``n_ef * n_ch * n_t`` in the input buffers
+# and ``n_ef * n_ch * n_ch`` in the output buffer; the thread count
+# ``n_ef * n_pairs`` is never larger than the latter. Each count must stay at
+# or below 2**32 so that its last index, count - 1, fits in a uint.
+UINT32_INDEX_LIMIT = 2**32
+
+
+def check_index_range(n_ef, n_ch, n_t):
+    """
+    Refuse an input whose element counts overflow the kernels' 32-bit indices.
+
+    Parameters
+    ----------
+    n_ef : int
+        Number of epochs times number of frequency bands.
+    n_ch : int
+        Number of channels.
+    n_t : int
+        Number of time samples.
+
+    Raises
+    ------
+    ValueError
+        If ``n_ef * n_ch * max(n_t, n_ch)`` exceeds ``2**32``. Past that size
+        the index wraps around: measured on an M4 Max with ``n_ef = 1025``,
+        ``n_ch = 2048`` and ``n_t = 2``, the last epoch was written over the
+        first, the last one was left at zero, and the command buffer reported
+        success (issue #298).
+
+    Examples
+    --------
+    >>> check_index_range(1024, 2048, 2048)  # exactly 2**32 elements: accepted
+    >>> check_index_range(1025, 2048, 2)  # doctest: +ELLIPSIS
+    Traceback (most recent call last):
+    ...
+    ValueError: ...
+    """
+    largest = n_ef * n_ch * max(n_t, n_ch)
+    if largest > UINT32_INDEX_LIMIT:
+        raise ValueError(
+            f"Input too large for the Metal kernels: {n_ef} epoch-frequency "
+            f"slices of {n_ch} channels and {n_t} samples address {largest} "
+            f"elements, above the {UINT32_INDEX_LIMIT} that their 32-bit "
+            "indices can reach. Split the epochs into smaller batches or use "
+            "another backend."
+        )
 
 
 def require_buffer(buffer, nbytes):
@@ -136,6 +190,7 @@ def run_pairwise_kernel(complex_signal, compile_fn):
 
     E, F, C, T = complex_signal.shape
     n_ef = E * F
+    check_index_range(n_ef, C, T)
 
     c_flat = np.ascontiguousarray(
         np.real(complex_signal).reshape(n_ef, C, T), dtype=np.float32

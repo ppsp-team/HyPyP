@@ -11,10 +11,16 @@ import subprocess
 import sys
 import textwrap
 
+import numpy as np
 import pytest
 
 from hypyp.sync.base import METAL_AVAILABLE
-from hypyp.sync.kernels._metal_dispatch import check_completed, require_buffer
+from hypyp.sync.kernels._metal_dispatch import (
+    UINT32_INDEX_LIMIT,
+    check_completed,
+    check_index_range,
+    require_buffer,
+)
 
 needs_metal = pytest.mark.skipif(not METAL_AVAILABLE, reason="Metal not available")
 
@@ -120,3 +126,48 @@ def test_check_completed_accepts_completed_command_buffer():
             return Metal.MTLCommandBufferStatusCompleted
 
     check_completed(DoneCommandBuffer())
+
+
+# Shapes (n_ef, n_ch, n_t) at the 32-bit boundary. Each accepted shape puts
+# exactly 2**32 elements in its largest buffer, whose last index 2**32 - 1
+# still fits in a uint; each refused shape puts at least one more. The first
+# refused shape is the size measured to wrap silently (issue #298).
+@pytest.mark.parametrize(
+    "n_ef, n_ch, n_t",
+    [(1024, 2048, 2048), (1024, 2048, 2), (1, 64, 2**26)],
+)
+def test_check_index_range_accepts_the_last_addressable_size(n_ef, n_ch, n_t):
+    """An input whose largest buffer holds exactly 2**32 elements is accepted."""
+    assert n_ef * n_ch * max(n_t, n_ch) == UINT32_INDEX_LIMIT
+    check_index_range(n_ef, n_ch, n_t)
+
+
+@pytest.mark.parametrize(
+    "n_ef, n_ch, n_t",
+    [(1025, 2048, 2), (1, 64, 2**26 + 1), (2**22 + 1, 32, 32)],
+)
+def test_check_index_range_refuses_past_the_limit(n_ef, n_ch, n_t):
+    """An input or output buffer past 2**32 elements is refused."""
+    with pytest.raises(ValueError, match="32-bit"):
+        check_index_range(n_ef, n_ch, n_t)
+
+
+@needs_metal
+@pytest.mark.parametrize("kernel", ["pli", "wpli", "accorr"])
+def test_metal_kernel_refuses_input_that_overflows_its_indices(kernel):
+    """
+    The kernels refuse, before any allocation, the shape measured to wrap.
+
+    With one time sample the input is only 16.8 MB, but its 2048 x 2048
+    output matrices over 1025 slices hold more than 2**32 elements.
+    """
+    from hypyp.sync.kernels import metal_accorr, metal_phase
+
+    fn = {
+        "pli": metal_phase.pli_metal,
+        "wpli": metal_phase.wpli_metal,
+        "accorr": metal_accorr.accorr_metal,
+    }[kernel]
+    x = np.ones((1025, 1, 2048, 1), dtype=np.complex64)
+    with pytest.raises(ValueError, match="32-bit"):
+        fn(x)

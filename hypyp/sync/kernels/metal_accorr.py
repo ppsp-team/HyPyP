@@ -19,6 +19,7 @@ from ._metal_dispatch import (
     _autorelease_pool,
     _get_command_queue,
     check_completed,
+    check_index_range,
     make_const_buffer,
     require_buffer,
 )
@@ -127,6 +128,7 @@ def accorr_metal(complex_signal: np.ndarray) -> np.ndarray:
 
     E, F, C, T = complex_signal.shape
     n_ef = E * F
+    check_index_range(n_ef, C, T)
 
     z = complex_signal / np.abs(complex_signal)
     c_flat = np.ascontiguousarray(np.real(z).reshape(n_ef, C, T), dtype=np.float32)
