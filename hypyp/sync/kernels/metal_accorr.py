@@ -18,9 +18,12 @@ from . import METAL_AVAILABLE
 from ._metal_dispatch import (
     _autorelease_pool,
     _get_command_queue,
+    buffer_from_array,
     check_completed,
     check_index_range,
+    float32_buffer,
     make_const_buffer,
+    pair_indices,
     require_buffer,
 )
 
@@ -130,41 +133,14 @@ def accorr_metal(complex_signal: np.ndarray) -> np.ndarray:
     n_ef = E * F
     check_index_range(n_ef, C, T)
 
+    # Metal buffers — extended layout for ACCorr. The float32 casts are
+    # written straight into shared buffers (see ``float32_buffer``).
+    shape = (n_ef, C, T)
     z = complex_signal / np.abs(complex_signal)
-    c_flat = np.ascontiguousarray(np.real(z).reshape(n_ef, C, T), dtype=np.float32)
-    s_flat = np.ascontiguousarray(np.imag(z).reshape(n_ef, C, T), dtype=np.float32)
-    angle_flat = np.ascontiguousarray(
-        np.angle(complex_signal).reshape(n_ef, C, T), dtype=np.float32
-    )
-
-    idx_i, idx_j = [], []
-    for i in range(C):
-        for j in range(i, C):
-            idx_i.append(i)
-            idx_j.append(j)
-    idx_i = np.array(idx_i, dtype=np.uint32)
-    idx_j = np.array(idx_j, dtype=np.uint32)
-    n_pairs = len(idx_i)
-
-    # Metal buffers — extended layout for ACCorr
-    buf_s = require_buffer(
-        device.newBufferWithBytes_length_options_(
-            s_flat.tobytes(), s_flat.nbytes, Metal.MTLResourceStorageModeShared
-        ),
-        s_flat.nbytes,
-    )
-    buf_c = require_buffer(
-        device.newBufferWithBytes_length_options_(
-            c_flat.tobytes(), c_flat.nbytes, Metal.MTLResourceStorageModeShared
-        ),
-        c_flat.nbytes,
-    )
-    buf_angle = require_buffer(
-        device.newBufferWithBytes_length_options_(
-            angle_flat.tobytes(), angle_flat.nbytes, Metal.MTLResourceStorageModeShared
-        ),
-        angle_flat.nbytes,
-    )
+    buf_s = float32_buffer(device, np.imag(z), shape)
+    buf_c = float32_buffer(device, np.real(z), shape)
+    del z
+    buf_angle = float32_buffer(device, np.angle(complex_signal), shape)
     out_nbytes = n_ef * C * C * 4
     buf_out = require_buffer(
         device.newBufferWithLength_options_(
@@ -172,18 +148,10 @@ def accorr_metal(complex_signal: np.ndarray) -> np.ndarray:
         ),
         out_nbytes,
     )
-    buf_pi = require_buffer(
-        device.newBufferWithBytes_length_options_(
-            idx_i.tobytes(), idx_i.nbytes, Metal.MTLResourceStorageModeShared
-        ),
-        idx_i.nbytes,
-    )
-    buf_pj = require_buffer(
-        device.newBufferWithBytes_length_options_(
-            idx_j.tobytes(), idx_j.nbytes, Metal.MTLResourceStorageModeShared
-        ),
-        idx_j.nbytes,
-    )
+    idx_i, idx_j = pair_indices(C)
+    n_pairs = idx_i.size
+    buf_pi = buffer_from_array(device, idx_i)
+    buf_pj = buffer_from_array(device, idx_j)
 
     # Constant buffers, one uint32 each.
     buf_n_ef = make_const_buffer(device, n_ef)
