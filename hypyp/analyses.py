@@ -413,18 +413,23 @@ def pair_connectivity(
         If True, connectivity values are averaged across epochs (default)
         If False, epoch-by-epoch connectivity is preserved
 
-    optimization : str, optional
+    optimization : str or list of str, optional
         Backend of the connectivity step, passed to ``compute_sync``; the
         filtering step always runs in numpy. May require extra dependencies.
         Options:
         - None or 'numpy': standard numpy implementation (default)
         - 'auto': best GPU backend for this metric and platform, from the
           ``AUTO_PRIORITY`` table of ``hypyp.sync.base``; falls back to numba,
-          then numpy, when no GPU backend can be used
+          then numpy, with a warning when no GPU backend can be used. The GPU
+          is detected through torch, so without torch 'auto' stays on the CPU
+          even when the Metal or CuPy kernels are installed
         - 'numba': numba JIT compilation (falls back to numpy if unavailable)
-        - 'torch': PyTorch with auto-detected GPU (falls back gracefully)
-        - 'metal': Apple Metal kernels (PLI, wPLI and ACCorr only)
-        - 'cuda_kernel': CUDA kernels through CuPy
+        - 'torch': PyTorch on the GPU it finds (Apple MPS, then CUDA), on the
+          CPU with a warning when it finds none, and numpy with a warning when
+          torch is not installed
+        - 'metal': Apple Metal kernels, for PLI, wPLI and ACCorr only; the
+          other metrics compute with numpy and a warning
+        - 'cuda_kernel': CUDA kernels through CuPy, for every metric
         - a list of these backend names, such as ``['metal', 'numba']``:
           the first backend that can run on the machine is used, CPU
           backends included, and numpy with a warning when none can
@@ -524,17 +529,22 @@ def compute_sync(
     epochs_average : bool, optional
         If True, connectivity values are averaged across epochs (default)
         If False, epoch-by-epoch connectivity is preserved
-    optimization : str, optional
+    optimization : str or list of str, optional
         Computation backend, for every metric. May require extra
         dependencies. Options:
         - None or 'numpy': standard numpy implementation (default)
         - 'auto': best GPU backend for this metric and platform, from the
           ``AUTO_PRIORITY`` table of ``hypyp.sync.base``; falls back to numba,
-          then numpy, when no GPU backend can be used
+          then numpy, with a warning when no GPU backend can be used. The GPU
+          is detected through torch, so without torch 'auto' stays on the CPU
+          even when the Metal or CuPy kernels are installed
         - 'numba': numba JIT compilation (falls back to numpy if unavailable)
-        - 'torch': PyTorch with auto-detected GPU (falls back gracefully)
-        - 'metal': Apple Metal kernels (PLI, wPLI and ACCorr only)
-        - 'cuda_kernel': CUDA kernels through CuPy
+        - 'torch': PyTorch on the GPU it finds (Apple MPS, then CUDA), on the
+          CPU with a warning when it finds none, and numpy with a warning when
+          torch is not installed
+        - 'metal': Apple Metal kernels, for PLI, wPLI and ACCorr only; the
+          other metrics compute with numpy and a warning
+        - 'cuda_kernel': CUDA kernels through CuPy, for every metric
         - a list of these backend names, such as ``['metal', 'numba']``:
           the first backend that can run on the machine is used, CPU
           backends included, and numpy with a warning when none can
@@ -567,7 +577,6 @@ def compute_sync(
         Fisher, N. I. (1995). *Statistical analysis of circular data*. Cambridge University Press.
     'accorr' : Adjusted Circular Correlation
         Same as ccorr but with per-pair phase centering for improved accuracy.
-        Supports ``optimization`` parameter (numba / torch).
         Zimmermann et al. (2024). *Imaging Neuroscience*, 2.
     'coh' : Coherence
         ``Coh = |⟨S₁₂⟩|² / (⟨|S₁|²⟩·⟨|S₂|²⟩)`` — ranges [0, 1].
@@ -591,7 +600,7 @@ def compute_sync(
     --------
     hypyp.sync.PLV : Phase Locking Value class
     hypyp.sync.CCorr : Circular Correlation class
-    hypyp.sync.ACCorr : Adjusted Circular Correlation class (with GPU support)
+    hypyp.sync.ACCorr : Adjusted Circular Correlation class
     hypyp.sync.Coh : Coherence class
     hypyp.sync.ImCoh : Imaginary Coherence class
     hypyp.sync.PLI : Phase Lag Index class

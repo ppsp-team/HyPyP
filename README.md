@@ -95,6 +95,12 @@ uv sync --group dev --extra numba
 
 # PyTorch optimization backend (GPU/MPS)
 uv sync --group dev --extra torch
+
+# Apple Metal kernels (PLI, wPLI and ACCorr on Apple Silicon)
+uv sync --group dev --extra metal
+
+# CUDA kernels through CuPy (NVIDIA GPU, CUDA 12)
+uv sync --group dev --extra cupy
 ```
 
 ### VS Code Integration

@@ -34,8 +34,8 @@ Dispatcher
 ``METRICS``
     Dict mapping mode strings to metric classes.
 ``get_metric``
-    Lookup helper used by ``hypyp.eeg.analyses.compute_sync`` and
-    ``hypyp.eeg.analyses.pair_connectivity``.
+    Lookup helper used by ``hypyp.analyses.compute_sync`` and
+    ``hypyp.analyses.pair_connectivity``.
 
 Per-metric mathematical details and references live in each metric
 class's docstring.
