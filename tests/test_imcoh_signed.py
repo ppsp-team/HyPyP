@@ -53,6 +53,27 @@ def random_signal():
     return rng.standard_normal(shape) + 1j * rng.standard_normal(shape)
 
 
+def _assert_kernel_antisymmetric(con):
+    """
+    Exact antisymmetry off the diagonal, a near-zero diagonal.
+
+    The numba and CUDA kernels compute the upper triangle and write its
+    opposite below, so off the diagonal the identity is exact. On the
+    diagonal Im(X_i X_i*) is 0 in exact arithmetic, but the CUDA compiler
+    fuses ``si*ci - ci*si`` into a fused multiply-add, which leaves a residue
+    of about 1e-18 (``--fmad=false`` gives exactly 0); the default kernel
+    returns the absolute value of the same residue.
+    """
+    n_ch = con.shape[-1]
+    upper = np.triu_indices(n_ch, k=1)
+    np.testing.assert_array_equal(
+        con[..., upper[0], upper[1]], -con[..., upper[1], upper[0]]
+    )
+    np.testing.assert_allclose(
+        np.diagonal(con, axis1=-2, axis2=-1), 0, rtol=0, atol=1e-15
+    )
+
+
 def _compute(sig, optimization=None, **params):
     with warnings.catch_warnings():
         # a requested backend that cannot run falls back with a warning;
@@ -124,7 +145,7 @@ def test_numba_matches_numpy(random_signal, signed):
     assert metric._backend == "numba"
     np.testing.assert_allclose(out, ref, rtol=1e-9, atol=1e-12)
     if signed:
-        np.testing.assert_array_equal(out, -out.swapaxes(-1, -2))
+        _assert_kernel_antisymmetric(out)
 
 
 @pytest.mark.skipif(not TORCH_AVAILABLE, reason="Torch not available")
@@ -147,7 +168,7 @@ def test_cuda_matches_numpy(random_signal, signed):
     assert metric._backend == "cuda_kernel"
     np.testing.assert_allclose(out, ref, rtol=1e-9, atol=1e-12)
     if signed:
-        np.testing.assert_array_equal(out, -out.swapaxes(-1, -2))
+        _assert_kernel_antisymmetric(out)
 
 
 # -------------------------------------------------------------------------
