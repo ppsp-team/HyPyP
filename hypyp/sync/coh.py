@@ -17,7 +17,13 @@ The Neurophysics of EEG* (2nd ed.). Oxford University Press.
 
 import numpy as np
 
-from .base import BaseMetric, multiply_conjugate, TORCH_AVAILABLE, NUMBA_AVAILABLE
+from .base import (
+    BaseMetric,
+    multiply_conjugate,
+    TORCH_AVAILABLE,
+    NUMBA_AVAILABLE,
+    NUMBA_KERNEL_LOCK,
+)
 
 if TORCH_AVAILABLE:
     import torch
@@ -101,7 +107,8 @@ class Coh(BaseMetric):
         """
         c = np.real(complex_signal)
         s = np.imag(complex_signal)
-        return _coh_numba_kernel(c, s)
+        with NUMBA_KERNEL_LOCK:
+            return _coh_numba_kernel(c, s)
 
     def _compute_torch(
         self, complex_signal: np.ndarray, n_samp: int, transpose_axes: tuple

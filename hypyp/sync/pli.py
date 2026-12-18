@@ -19,7 +19,13 @@ with diminished bias from common sources. *Human Brain Mapping*,
 
 import numpy as np
 
-from .base import BaseMetric, multiply_conjugate_time, TORCH_AVAILABLE, NUMBA_AVAILABLE
+from .base import (
+    BaseMetric,
+    multiply_conjugate_time,
+    TORCH_AVAILABLE,
+    NUMBA_AVAILABLE,
+    NUMBA_KERNEL_LOCK,
+)
 
 if TORCH_AVAILABLE:
     import torch
@@ -127,7 +133,8 @@ class PLI(BaseMetric):
         """
         c = np.real(complex_signal)
         s = np.imag(complex_signal)
-        return _pli_numba_kernel(c, s)
+        with NUMBA_KERNEL_LOCK:
+            return _pli_numba_kernel(c, s)
 
     def _compute_torch(
         self, complex_signal: np.ndarray, n_samp: int, transpose_axes: tuple

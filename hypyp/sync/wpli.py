@@ -18,7 +18,13 @@ noise and sample-size bias. *NeuroImage*, 55(4), 1548-1565.
 
 import numpy as np
 
-from .base import BaseMetric, multiply_conjugate_time, TORCH_AVAILABLE, NUMBA_AVAILABLE
+from .base import (
+    BaseMetric,
+    multiply_conjugate_time,
+    TORCH_AVAILABLE,
+    NUMBA_AVAILABLE,
+    NUMBA_KERNEL_LOCK,
+)
 
 if TORCH_AVAILABLE:
     import torch
@@ -103,7 +109,8 @@ class WPLI(BaseMetric):
         """
         c = np.real(complex_signal)
         s = np.imag(complex_signal)
-        return _wpli_numba_kernel(c, s)
+        with NUMBA_KERNEL_LOCK:
+            return _wpli_numba_kernel(c, s)
 
     def _compute_numpy(
         self, complex_signal: np.ndarray, n_samp: int, transpose_axes: tuple

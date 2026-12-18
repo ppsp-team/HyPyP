@@ -16,7 +16,7 @@ Cambridge University Press.
 
 import numpy as np
 
-from .base import BaseMetric, TORCH_AVAILABLE, NUMBA_AVAILABLE
+from .base import BaseMetric, TORCH_AVAILABLE, NUMBA_AVAILABLE, NUMBA_KERNEL_LOCK
 
 if TORCH_AVAILABLE:
     import torch
@@ -117,7 +117,8 @@ class CCorr(BaseMetric):
         phase = complex_signal / np.abs(complex_signal)
         c = np.real(phase)
         s = np.imag(phase)
-        return _ccorr_numba_kernel(c, s)
+        with NUMBA_KERNEL_LOCK:
+            return _ccorr_numba_kernel(c, s)
 
     def _compute_torch(
         self, complex_signal: np.ndarray, n_samp: int, transpose_axes: tuple

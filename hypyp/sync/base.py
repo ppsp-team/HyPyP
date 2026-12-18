@@ -42,6 +42,7 @@ should be a code edit (with a tests/benchmarks update) — not a config
 change.
 """
 
+import threading
 import warnings
 from abc import ABC
 from typing import Optional
@@ -89,6 +90,112 @@ except Exception as exc:
             f"({type(exc).__name__}: {exc}). The numba backend is disabled.",
             UserWarning,
         )
+
+# numba's "workqueue" threading layer aborts the whole process, with
+# "Concurrent access has been detected", when two Python threads run parallel
+# (prange) code at the same time; the abort cannot be caught. numba falls back
+# to it when neither "tbb" nor "omp" can be loaded, which is the case of a
+# plain pip install on macOS (no tbb wheel, no libomp). The "omp" and "tbb"
+# layers accept concurrent callers, and serialising them there is costly: on a
+# Linux x86_64 node (omp layer), a lock around every kernel made six threads
+# 1.1 to 2.2 times slower than without it.
+# See https://numba.readthedocs.io/en/stable/user/threading-layer.html
+
+# Layers numba tries, in order, for each value of NUMBA_THREADING_LAYER. GNU
+# OpenMP is not fork-safe, so "forksafe" is taken to skip "omp", which is the
+# conservative reading: it can only make the lock be taken more often.
+_NUMBA_LAYER_CANDIDATES = {
+    "safe": ("tbb",),
+    "threadsafe": ("tbb", "omp"),
+    "forksafe": ("tbb", "workqueue"),
+}
+
+
+def _numba_layer_needs_lock():
+    """
+    Tell whether numba runs, or will run, parallel code on its workqueue layer.
+
+    Returns
+    -------
+    bool
+        True when the layer is, or is predicted to be, ``workqueue``, and when
+        the prediction cannot be made. False when it is ``tbb`` or ``omp``.
+
+    Notes
+    -----
+    Once numba has launched its threads, ``numba.threading_layer()`` names the
+    layer in use. Before that, the layer is predicted the way numba chooses it:
+    the candidates of ``NUMBA_THREADING_LAYER`` in order (for ``default``, the
+    order of ``numba.config.THREADING_LAYER_PRIORITY``), keeping the first one
+    whose extension module imports.
+    """
+    import importlib
+
+    import numba
+
+    try:
+        return numba.threading_layer() == "workqueue"
+    except ValueError:
+        pass  # threads not launched yet: predict numba's choice
+    requested = str(numba.config.THREADING_LAYER).lower()
+    if requested == "default":
+        priority = getattr(numba.config, "THREADING_LAYER_PRIORITY", None)
+        candidates = tuple(priority) if priority else ("tbb", "omp", "workqueue")
+    else:
+        candidates = _NUMBA_LAYER_CANDIDATES.get(requested, (requested,))
+    for layer in candidates:
+        if layer == "workqueue":
+            return True
+        if layer not in ("tbb", "omp"):
+            break
+        try:
+            importlib.import_module(f"numba.np.ufunc.{layer}pool")
+        except ImportError:
+            continue
+        return False
+    return True
+
+
+class _NumbaKernelLock:
+    """
+    Process-wide lock around the numba kernels, taken only on the workqueue layer.
+
+    Used as ``with NUMBA_KERNEL_LOCK:`` around every numba kernel call of
+    ``hypyp.sync``. One lock serves all kernels because the work queue is shared
+    by all of them. Whether it is needed is decided once, at the first kernel
+    call, and the answer is kept. Parallel numba code outside HyPyP, run in
+    another thread at the same moment, is not covered.
+    """
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._decide = threading.Lock()
+        self._needed = None
+
+    @property
+    def needed(self):
+        """bool: whether kernel calls are serialised in this process."""
+        if self._needed is None:
+            with self._decide:
+                if self._needed is None:
+                    try:
+                        self._needed = _numba_layer_needs_lock()
+                    except Exception:
+                        self._needed = True  # unknown numba: stay on the safe side
+        return self._needed
+
+    def __enter__(self):
+        if self.needed:
+            self._lock.acquire()
+        return self
+
+    def __exit__(self, *exc_info):
+        if self._needed:
+            self._lock.release()
+        return False
+
+
+NUMBA_KERNEL_LOCK = _NumbaKernelLock()
 
 # Custom kernel backends
 from .kernels import METAL_AVAILABLE, CUPY_AVAILABLE
