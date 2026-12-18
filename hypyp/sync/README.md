@@ -64,16 +64,26 @@ https://doi.org/10.1162/imag_a_00350
 
 **Formula:**
 ```
-Coh(f) = |⟨S₁₂(f)⟩|²
-          ─────────────────────────────
-          ⟨|S₁(f)|²⟩ · ⟨|S₂(f)|²⟩
+Coh(f) =        |⟨S₁₂(f)⟩|
+          ─────────────────────────────────────
+          √[ ⟨|S₁(f)|²⟩ · ⟨|S₂(f)|²⟩ ]
 ```
 where `S₁₂(f)` is the cross-spectrum.
 
 Ranges from 0 to 1. Sensitive to volume conduction.
 
-**Reference:** Nunez, P. L., & Srinivasan, R. (2006). *Electric fields of the brain:
-the neurophysics of EEG*. Oxford University Press.
+This is coherence as Nolte et al. (2004, equations 2 and 3) define it, the
+absolute value of coherency, which is also the `'coh'` method of
+mne-connectivity, and not the magnitude-squared coherence
+`|⟨S₁₂⟩|² / (⟨|S₁|²⟩ · ⟨|S₂|²⟩)` of Nunez and Srinivasan (2006): a value of
+0.5 here is 0.25 in that convention. Every backend computes the same
+quantity.
+
+**References:** Nolte, G., Bai, O., Wheaton, L., Mari, Z., Vorbach, S., & Hallett, M.
+(2004). Identifying true brain interaction from EEG data using the imaginary part
+of coherency. *Clinical Neurophysiology*, 115(10), 2292–2307.
+https://doi.org/10.1016/j.clinph.2004.04.029. Nunez, P. L., & Srinivasan, R. (2006).
+*Electric fields of the brain: the neurophysics of EEG*. Oxford University Press.
 
 ---
 

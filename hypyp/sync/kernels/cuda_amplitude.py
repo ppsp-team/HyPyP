@@ -3,7 +3,7 @@ CUDA kernels for amplitude-based sync metrics.
 
 Implements:
 
-- ``coh_cuda`` — magnitude-squared Coherence.
+- ``coh_cuda`` — Coherence, the magnitude of coherency (not squared).
 - ``imcoh_cuda`` — Imaginary Coherence.
 - ``envcorr_cuda`` — Envelope Correlation.
 - ``powcorr_cuda`` — Power Correlation.
