@@ -579,7 +579,10 @@ def compute_sync(
         Same as ccorr but with per-pair phase centering for improved accuracy.
         Zimmermann et al. (2024). *Imaging Neuroscience*, 2.
     'coh' : Coherence
-        ``Coh = |⟨S₁₂⟩|² / (⟨|S₁|²⟩·⟨|S₂|²⟩)`` — ranges [0, 1].
+        ``Coh = |⟨S₁₂⟩| / √(⟨|S₁|²⟩·⟨|S₂|²⟩)`` — ranges [0, 1]. The magnitude
+        of coherency, as the ``'coh'`` of mne-connectivity, not the
+        magnitude-squared coherence.
+        Nolte et al. (2004). *Clinical Neurophysiology*, 115(10), 2292–2307.
         Nunez, P. L., & Srinivasan, R. (2006). *Electric fields of the brain*. Oxford University Press.
     'imaginary_coh' / 'imcoh' : Imaginary Coherence
         ``Im(⟨S₁₂⟩) / √(⟨|S₁|²⟩·⟨|S₂|²⟩)`` — volume-conduction resistant.

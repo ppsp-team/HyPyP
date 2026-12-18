@@ -5,12 +5,17 @@
 Coherence (Coh) connectivity metric.
 
 Coh measures the linear relationship between two complex analytic
-signals in the frequency domain — it is the squared modulus of the
-cross-spectrum normalised by the product of the auto-spectra. See the
-``Coh`` class for the public API.
+signals in the frequency domain: the modulus of the cross-spectrum divided
+by the square root of the product of the auto-spectra, that is, the
+magnitude of coherency, not its square. See the ``Coh`` class for the
+public API.
 
 References
 ----------
+Nolte, G., et al. (2004). Identifying true brain interaction from EEG data
+using the imaginary part of coherency. *Clinical Neurophysiology*, 115(10),
+2292–2307. https://doi.org/10.1016/j.clinph.2004.04.029
+
 Nunez, P. L., & Srinivasan, R. (2006). *Electric Fields of the Brain:
 The Neurophysics of EEG* (2nd ed.). Oxford University Press.
 """
@@ -41,10 +46,25 @@ class Coh(BaseMetric):
     frequency domain, normalized by their power.
 
     Mathematical formulation:
-        Coh = |⟨XY*⟩|² / (⟨|X|²⟩⟨|Y|²⟩)
+        Coh = |⟨XY*⟩| / √(⟨|X|²⟩⟨|Y|²⟩)
+
+    where ⟨·⟩ is the sum over the time samples of an epoch. This is
+    coherence as Nolte et al. (2004, equations 2 and 3) define it, the
+    absolute value of coherency, and the convention of the ``'coh'`` method
+    of mne-connectivity. It is the square root of the magnitude-squared
+    coherence ``|⟨XY*⟩|² / (⟨|X|²⟩⟨|Y|²⟩)`` used by Nunez and Srinivasan
+    (2006), so the two differ over the whole range (0.5 here is 0.25 in that
+    convention). With ``epochs_average=True`` the per-epoch values are
+    averaged, and the square of that average is not the average of the
+    magnitude-squared coherence.
 
     References
     ----------
+    Nolte, G., Bai, O., Wheaton, L., Mari, Z., Vorbach, S., & Hallett, M.
+    (2004). Identifying true brain interaction from EEG data using the
+    imaginary part of coherency. Clinical Neurophysiology, 115(10),
+    2292–2307. https://doi.org/10.1016/j.clinph.2004.04.029
+
     Nunez, P. L., & Srinivasan, R. (2006). Electric fields of the brain:
     the neurophysics of EEG. Oxford University Press.
     """
