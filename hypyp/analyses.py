@@ -375,6 +375,7 @@ def pair_connectivity(
     mode: str,
     epochs_average: bool = True,
     optimization: Optional[Union[str, list]] = None,
+    trim_edges: bool = True,
 ) -> np.ndarray:
     """
     Computes frequency-domain connectivity measures between two participants.
@@ -435,6 +436,13 @@ def pair_connectivity(
           backends included, and numpy with a warning when none can
         See ``hypyp.sync.base.BaseMetric`` for the fallback rules.
 
+    trim_edges : bool, optional
+        Passed to ``compute_freq_bands`` when ``frequencies`` is a dict:
+        whether to drop the first and the last sample of every epoch, where
+        the band-passed signal is zero (default=True). Set it to False to
+        reproduce the values of HyPyP 0.6.2 and earlier. Has no effect when
+        ``frequencies`` is a list, which uses the multitaper method.
+
     Returns
     -------
     result : np.ndarray
@@ -484,7 +492,9 @@ def pair_connectivity(
         # epoch, channel or frequency and break the 5-D layout compute_sync expects
         values = np.mean(compute_single_freq(data, sampling_rate, frequencies), 3)
     elif type(frequencies) == dict:
-        values = compute_freq_bands(data, sampling_rate, frequencies)
+        values = compute_freq_bands(
+            data, sampling_rate, frequencies, trim_edges=trim_edges
+        )
     else:
         raise TypeError("Please use a list or a dictionary to specify frequencies.")
 
@@ -916,6 +926,7 @@ def compute_freq_bands(
     sampling_rate: int,
     freq_bands: dict,
     filter_signal: bool = True,
+    trim_edges: bool = True,
     **filter_options,
 ) -> np.ndarray:
     """
@@ -940,6 +951,16 @@ def compute_freq_bands(
         Whether to apply bandpass filtering (default=True)
         If False, the Hilbert transform is applied directly to the input signals
 
+    trim_edges : bool, optional
+        Whether to remove the first and the last sample of every epoch from
+        the output (default=True). With the default padding of
+        ``mne.filter.filter_data`` the band-passed signal is zero at these two
+        samples, so their phase carries no information (see Notes). The two
+        samples are removed after the Hilbert transform, so every other sample
+        is the same as with ``trim_edges=False``. Has no effect when
+        ``filter_signal`` is False. Set it to False to reproduce the values of
+        HyPyP 0.6.2 and earlier.
+
     **filter_options
         Additional arguments for mne.filter.filter_data, such as:
         - filter_length: Length of the FIR filter in samples or 's' for seconds
@@ -950,8 +971,16 @@ def compute_freq_bands(
     -------
     complex_signal : np.ndarray
         Complex-valued analytic signals with shape:
-        (2, n_epochs, n_channels, n_freq_bands, n_times)
-        where n_freq_bands corresponds to the number of frequency bands in freq_bands
+        (2, n_epochs, n_channels, n_freq_bands, n_times_out)
+        where n_freq_bands corresponds to the number of frequency bands in
+        freq_bands, and n_times_out is n_times - 2 when the edges are trimmed
+        (the default with filtering) and n_times otherwise
+
+    Raises
+    ------
+    ValueError
+        If the edges are to be trimmed and an epoch has fewer than three
+        samples, which would leave no sample.
 
     Notes
     -----
@@ -965,6 +994,36 @@ def compute_freq_bands(
     The order of frequency bands in the output corresponds to their order in the
     freq_bands dictionary.
 
+    With the default padding of ``mne.filter.filter_data``
+    (``pad='reflect_limited'``), the band-passed signal is zero, up to
+    rounding, at the first and the last sample of every epoch. The padding
+    extends each epoch by an odd reflection about its edge value, and the
+    zero-phase filter returns at the edge that value multiplied by the gain of
+    the filter at 0 Hz, which is zero for a band-pass. The analytic signal is
+    therefore purely imaginary at these two samples, and the phase difference
+    between any two channels there is 0 or pi. ``trim_edges=True``, the
+    default, removes these two samples from the output.
+
+    When they are kept (``trim_edges=False``, the behaviour of HyPyP 0.6.2 and
+    earlier), wPLI is unaffected and the sign that PLI counts there is
+    rounding noise. For the other metrics of ``compute_sync``, the two samples
+    move the average over epochs in a consistent direction, by an amount that
+    depends on the data and on the number of epochs averaged. On simulated
+    alpha-band dyads with 1-second epochs, the largest shifts measured were
+    0.013 for the envelope correlation and 0.0076 for ACCorr, at most 7 % of
+    the spread of the metric across epochs; on a simulated set of four
+    2-second epochs, the envelope correlation moved by 0.061. CCorr can move
+    much more, by up to 0.57 on that set. CCorr subtracts the circular mean
+    of each phase series, and when the phase turns through close to a whole
+    number of cycles in the epoch that mean is set by a few samples: removing
+    one further interior sample at each end still changes a single-epoch
+    CCorr by up to 0.9 on the same data. Passing another ``pad`` in
+    ``filter_options`` removes the zeros but puts a large transient at the
+    edges instead, of 1.7 to 3.8 times the RMS of the filtered signal, whose
+    effect on the metrics has not been measured; ``trim_edges`` removes the
+    first and last sample whatever the padding. With ``filter_signal=False``
+    the edges are not zero and nothing is trimmed.
+
     Examples
     --------
     >>> bands = {'theta': [4, 8], 'alpha': [8, 13], 'beta': [13, 30]}
@@ -976,6 +1035,17 @@ def compute_freq_bands(
         "Two data streams should have the same number of trials."
     )
     data = np.array(data)
+
+    # The two edge samples are zero after band-pass filtering with MNE's
+    # default odd-reflection padding; they are dropped after the Hilbert
+    # transform so that the remaining samples are unchanged.
+    trim = bool(trim_edges and filter_signal)
+    if trim and data.shape[-1] < 3:
+        raise ValueError(
+            f"trim_edges=True removes the first and last sample of every "
+            f"epoch, and the epochs have {data.shape[-1]} sample(s). Pass "
+            f"trim_edges=False to keep them."
+        )
 
     # filtering and Hilbert transform
     complex_signal = []
@@ -1001,6 +1071,9 @@ def compute_freq_bands(
         complex_signal.append(hilb)
 
     complex_signal = np.moveaxis(np.array(complex_signal), [0], [3])
+
+    if trim:
+        complex_signal = complex_signal[..., 1:-1]
 
     return complex_signal
 
