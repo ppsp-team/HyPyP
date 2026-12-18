@@ -1,0 +1,78 @@
+# Automated review of pull requests by Claude.
+#
+# Authentication uses workload identity federation: the job's GitHub OIDC
+# token is exchanged for a short-lived Claude API access token, so no API key
+# is stored in the repository. The four identifiers below are not secrets;
+# the federation rule on the Anthropic side decides which runs may use them.
+#
+# Each run is billed to the Anthropic workspace named below. A review runs
+# once, when a pull request is opened or leaves draft; pushes that follow do
+# not trigger a new review. To review again, re-run the job from the Actions
+# tab.
+name: Claude review
+
+on:
+  pull_request:
+    types: [opened, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  review:
+    # Skip drafts and pull requests from forks. GitHub gives no OIDC token to
+    # fork runs, and the action refuses forks by default as well; the guard
+    # keeps the job from starting at all.
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      # Needed for the federation exchange and for the Claude GitHub App
+      # token that posts the review comments.
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        with:
+          anthropic_federation_rule_id: fdrl_01JW3SoDSDxLgAPZ8LY7Ah7Y
+          anthropic_organization_id: 961a28a1-1831-80c4-8000-04629bfbbc4a
+          anthropic_service_account_id: svac_015keGPWYjEYKQCWCAybijv2
+          anthropic_workspace_id: wrkspc_011PDehDCfAhYFvdEdtvuo87
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Review this pull request. The branch of the pull request is
+            checked out in the working directory.
+
+            Read REVIEW.md at the root of the repository first and follow it:
+            it defines what counts as Important, what to always check, what
+            not to report and the form of the findings. AGENTS.md, which
+            REVIEW.md includes, gives the rules for working in this
+            repository.
+
+            Get the diff with `gh pr diff` and the description with
+            `gh pr view`. Post each finding as an inline comment on the line
+            it concerns, citing the file and line and, for a claim about a
+            numerical result, the input on which the result is wrong. Then
+            post one top-level comment with `gh pr comment` that lists the
+            findings by severity, or says that none was found.
+
+            Do not modify files, do not commit and do not push.
+          claude_args: |
+            --model claude-opus-5-5
+            --max-turns 30
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
+            --disallowedTools "Bash(git push:*),Edit,Write"
