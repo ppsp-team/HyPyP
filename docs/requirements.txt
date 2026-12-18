@@ -6,7 +6,7 @@ backrefs==6.2
     # via mkdocs-material
 bracex==2.6
     # via wcmatch
-certifi==2026.2.25
+certifi==2026.10.18
     # via requests
 charset-normalizer==3.4.6
     # via requests
