@@ -5,7 +5,8 @@
 
 set -euo pipefail
 
-REPO=/Users/remyramadour/Workspace/PPSP/HypypDev/Updates/20260329/HyPyP
+# The repository root is the parent of the folder holding this script.
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TUTORIAL_DIR="$REPO/tutorial"
 LOG_DIR="$REPO/logs"
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
