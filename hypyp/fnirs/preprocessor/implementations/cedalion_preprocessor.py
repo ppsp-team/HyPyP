@@ -18,9 +18,10 @@ try:
     from cedalion.typing import NDTimeSeries
     import matplotlib.pyplot as plt
 
-    from ...data_browser import DataBrowser
-    from ..base_step import *
+    from ....data_browser import DataBrowser
+    from ....core.base_step import *
     from ..base_preprocessor import BasePreprocessor
+    from ...fnirs_step import *
 
     class CedalionStep(BaseStep[cdc.Recording]):
         @property
@@ -83,13 +84,11 @@ try:
             steps = []
             amp = rec["amp"]
             steps.append(
-                CedalionStep(amp, PREPROCESS_STEP_BASE_KEY, PREPROCESS_STEP_BASE_DESC)
+                CedalionStep(amp, PREPROCESS_STEP_BASE, PREPROCESS_STEP_BASE_DESC)
             )
 
             od = cedalion.nirs.int2od(amp)
-            steps.append(
-                CedalionStep(od, PREPROCESS_STEP_OD_KEY, PREPROCESS_STEP_OD_DESC)
-            )
+            steps.append(CedalionStep(od, PREPROCESS_STEP_OD, PREPROCESS_STEP_OD_DESC))
 
             dpf = xr.DataArray(
                 [6.0, 6.0], dims="wavelength", coords={"wavelength": [760.0, 850.0]}
@@ -97,9 +96,7 @@ try:
 
             haemo = cedalion.nirs.beer_lambert(rec["amp"], rec.geo3d, dpf)
             steps.append(
-                CedalionStep(
-                    haemo, PREPROCESS_STEP_HAEMO_KEY, PREPROCESS_STEP_HAEMO_DESC
-                )
+                CedalionStep(haemo, PREPROCESS_STEP_HAEMO, PREPROCESS_STEP_HAEMO_DESC)
             )
 
             return steps

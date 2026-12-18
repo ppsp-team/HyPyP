@@ -55,7 +55,7 @@ def test_eeg_epochs_participant2():
 
 
 def test_eeg_raw():
-    path = datasets.eeg_raw()
+    path = datasets.fnirs_raw()
     assert Path(path).exists()
     assert path.endswith(".fif")
 

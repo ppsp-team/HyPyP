@@ -5,7 +5,7 @@ import pytest
 import numpy as np
 import mne
 from hypyp import utils
-from hypyp.signal import SyntheticSignal
+from hypyp.signal.synthetic_signal import SyntheticSignal
 from hypyp.wavelet.implementations.pywavelets_wavelet import ComplexMorletWavelet
 
 
@@ -409,6 +409,29 @@ def test_create_epochs_silent_on_equal_epoch_counts():
         # iterables without a length were accepted before and still are
         utils.create_epochs(iter([raw1]), iter([raw2]), duration=1.0)
     assert len(epo1[0]) == len(epo2[0])
+
+
+def _ramp_raw(duration, sfreq=100):
+    # each sample holds its own index, so an epoch's first value is its onset
+    n_samples = int(sfreq * duration)
+    info = mne.create_info(["ramp"], sfreq=sfreq, ch_types="eeg")
+    return mne.io.RawArray(np.arange(n_samples, dtype=float)[np.newaxis, :], info)
+
+
+@pytest.mark.parametrize("overlap", [0.0, 0.25, 0.5, 0.75])
+def test_create_epochs_overlap_onsets(overlap):
+    sfreq, duration = 100, 1.0
+    raw1, raw2 = _ramp_raw(10, sfreq), _ramp_raw(10, sfreq)
+
+    epo1, epo2 = utils.create_epochs([raw1], [raw2], duration=duration, overlap=overlap)
+
+    step = int(round((duration - overlap) * sfreq))
+    for epo in (epo1[0], epo2[0]):
+        onsets = epo.get_data(copy=True)[:, 0, 0]
+        np.testing.assert_array_equal(onsets, np.arange(len(onsets)) * step)
+        # every epoch that fits in the 1000-sample recording is kept
+        # (an epoch spans duration * sfreq + 1 samples because tmax is inclusive)
+        assert len(onsets) == (1000 - (int(duration * sfreq) + 1)) // step + 1
 
 
 def test_create_epochs_warns_on_different_recording_counts():
