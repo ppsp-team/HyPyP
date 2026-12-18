@@ -4,9 +4,9 @@ babel==2.18.0
     # via mkdocs-material
 backrefs==6.2
     # via mkdocs-material
-bracex==2.6
+bracex==3.0
     # via wcmatch
-certifi==2026.2.25
+certifi==2026.10.18
     # via requests
 charset-normalizer==3.4.6
     # via requests
@@ -95,5 +95,5 @@ urllib3==2.8.0
     # via requests
 watchdog==6.0.0
     # via mkdocs
-wcmatch==10.1
+wcmatch==11.2
     # via mkdocs-include-markdown-plugin
