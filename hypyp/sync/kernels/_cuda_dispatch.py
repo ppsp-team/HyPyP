@@ -10,6 +10,8 @@ float64 — the NVIDIA A100 reference target has 9.7 TFLOPS of fp64
 throughput, so the precision/speed trade-off favours fp64 there.
 """
 
+from functools import lru_cache
+
 import numpy as np
 
 from . import CUPY_AVAILABLE
@@ -80,6 +82,42 @@ def check_index_range(n_ef, n_ch, n_t):
         )
 
 
+@lru_cache(maxsize=32)
+def pair_indices(n_ch):
+    """Return the upper-triangle channel pairs, diagonal included, as int32.
+
+    The pairs depend only on the channel count, so they are built once per
+    count and reused: the Python double loop they replace cost 1.2 ms per call
+    at 256 channels, about a sixth of a PLI call on an H100 (#309). The order
+    is the row-major order of ``np.triu_indices``, the order the kernels and
+    the result scatter expect. The arrays are read-only because they are
+    shared between calls; they stay on the host, and each call copies them to
+    its own current device, so the cache is safe with several GPUs or threads.
+
+    Parameters
+    ----------
+    n_ch : int
+        Number of channels C.
+
+    Returns
+    -------
+    tuple of np.ndarray, each shape (C * (C + 1) // 2,), int32
+        Row and column index of every pair (i, j) with i <= j.
+
+    Examples
+    --------
+    >>> rows, cols = pair_indices(3)
+    >>> rows.tolist(), cols.tolist()
+    ([0, 0, 0, 1, 1, 2], [0, 1, 2, 1, 2, 2])
+    """
+    rows, cols = np.triu_indices(n_ch)
+    rows = rows.astype(np.int32)
+    cols = cols.astype(np.int32)
+    rows.flags.writeable = False
+    cols.flags.writeable = False
+    return rows, cols
+
+
 def run_pairwise_kernel(complex_signal, get_kernel_fn):
     """
     Shared dispatch for pairwise CUDA kernels.
@@ -104,8 +142,11 @@ def run_pairwise_kernel(complex_signal, get_kernel_fn):
 
     Notes
     -----
-    The CuPy default memory pool is explicitly freed before returning, so
-    repeated calls in a tight loop don't accumulate device allocations.
+    The device buffers return to CuPy's default memory pool when the call
+    ends, and the next call of the same size reuses them, so repeated calls
+    do not accumulate device memory. To give the memory back to the driver,
+    call ``cupy.get_default_memory_pool().free_all_blocks()`` once the
+    results are no longer needed.
     """
     E, F, C, T = complex_signal.shape
     n_ef = E * F
@@ -122,15 +163,10 @@ def run_pairwise_kernel(complex_signal, get_kernel_fn):
         dtype=cp.float64,
     )
 
-    # Upper-triangle pair indices
-    idx_i, idx_j = [], []
-    for i in range(C):
-        for j in range(i, C):
-            idx_i.append(i)
-            idx_j.append(j)
-    pairs_i = cp.asarray(np.array(idx_i, dtype=np.int32))
-    pairs_j = cp.asarray(np.array(idx_j, dtype=np.int32))
-    n_pairs = len(idx_i)
+    idx_i, idx_j = pair_indices(C)
+    pairs_i = cp.asarray(idx_i)
+    pairs_j = cp.asarray(idx_j)
+    n_pairs = idx_i.size
 
     out = cp.zeros((n_ef, C, C), dtype=cp.float64)
 
@@ -144,9 +180,7 @@ def run_pairwise_kernel(complex_signal, get_kernel_fn):
         (s_flat, c_flat, out, pairs_i, pairs_j, n_ef, C, T, n_pairs),
     )
 
-    result = cp.asnumpy(out).reshape(E, F, C, C)
-
-    # Explicit cleanup: force immediate GPU memory release (not relying on GC)
-    cp.get_default_memory_pool().free_all_blocks()
-
-    return result
+    # No free_all_blocks() here: it ran while this call's buffers were still
+    # alive, so it released none of them, and it emptied the cached blocks of
+    # any other CuPy code in the process (measured on H100 and A100, #309).
+    return cp.asnumpy(out).reshape(E, F, C, C)
