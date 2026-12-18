@@ -91,14 +91,23 @@ https://doi.org/10.1016/j.clinph.2004.04.029. Nunez, P. L., & Srinivasan, R. (20
 
 **Formula:**
 ```
-ImCoh(f) = Im(⟨S₁₂(f)⟩)
+ImCoh(f) = |Im(⟨S₁₂(f)⟩)|
            ─────────────────────────────────────
            √[ ⟨|S₁(f)|²⟩ · ⟨|S₂(f)|²⟩ ]
 ```
 
-Volume-conduction resistant: zero-lag (instantaneous) coupling contributes
-only to the real part of coherence, so the imaginary part reflects true
-time-lagged interactions.
+Ranges from 0 to 1. Volume-conduction resistant: zero-lag (instantaneous)
+coupling contributes only to the real part of coherence, so the imaginary
+part reflects true time-lagged interactions.
+
+By default every backend returns the absolute value of the imaginary part.
+With `metric_params={'signed': True}` in `compute_sync` or
+`pair_connectivity` (or `ImCoh(signed=True)`), the sign is kept: the value
+ranges from -1 to 1, it is positive at `[i, j]` when the phase of channel i
+is ahead of the phase of channel j by less than half a cycle, and the matrix
+is antisymmetric. Nolte et al. (2004) read this sign as which signal is
+earlier; a lead and a lag of the complementary part of the cycle give the
+same sign, so the sign alone does not give the delay.
 
 **Reference:** Nolte, G., et al. (2004). See Coherence above.
 

@@ -4,7 +4,7 @@ CUDA kernels for amplitude-based sync metrics.
 Implements:
 
 - ``coh_cuda`` — Coherence, the magnitude of coherency (not squared).
-- ``imcoh_cuda`` — Imaginary Coherence.
+- ``imcoh_cuda`` — Imaginary Coherence, absolute or signed.
 - ``envcorr_cuda`` — Envelope Correlation.
 - ``powcorr_cuda`` — Power Correlation.
 
@@ -101,7 +101,39 @@ extern "C" __global__ void imcoh_kernel(
 }
 """
 
+# Signed variant, kept as a separate kernel so that the default one above is
+# untouched. Im(X_j X_i*) = -Im(X_i X_j*), so the lower triangle receives the
+# opposite of the upper one; the diagonal (im exactly 0) is written once.
+_IMCOH_SIGNED_SOURCE = r"""
+extern "C" __global__ void imcoh_signed_kernel(
+    const double* __restrict__ s, const double* __restrict__ c,
+    double* __restrict__ out,
+    const int* __restrict__ pairs_i, const int* __restrict__ pairs_j,
+    int n_ef, int n_ch, int n_t, int n_pairs)
+{
+    int gid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (gid >= n_ef * n_pairs) return;
+    int ef = gid / n_pairs, p = gid % n_pairs;
+    int i = pairs_i[p], j = pairs_j[p];
+    int base = ef * n_ch * n_t;
+    double im=0, pi=0, pj=0;
+    for (int t = 0; t < n_t; t++) {
+        double ci=c[base+i*n_t+t], si=s[base+i*n_t+t];
+        double cj=c[base+j*n_t+t], sj=s[base+j*n_t+t];
+        im += si*cj - ci*sj;
+        pi += ci*ci + si*si;
+        pj += cj*cj + sj*sj;
+    }
+    double den = sqrt(pi * pj);
+    double v = (den > 0.0) ? (im / den) : 0.0;
+    int ob = ef*n_ch*n_ch;
+    out[ob+i*n_ch+j] = v;
+    if (i != j) out[ob+j*n_ch+i] = -v;
+}
+"""
+
 _imcoh_kernel = None
+_imcoh_signed_kernel = None
 
 
 def _get_imcoh():
@@ -111,9 +143,17 @@ def _get_imcoh():
     return _imcoh_kernel
 
 
-def imcoh_cuda(complex_signal):
-    """ImCoh via CUDA. Float64."""
-    return run_pairwise_kernel(complex_signal, _get_imcoh)
+def _get_imcoh_signed():
+    global _imcoh_signed_kernel
+    if _imcoh_signed_kernel is None:
+        _imcoh_signed_kernel = cp.RawKernel(_IMCOH_SIGNED_SOURCE, "imcoh_signed_kernel")
+    return _imcoh_signed_kernel
+
+
+def imcoh_cuda(complex_signal, signed=False):
+    """ImCoh via CUDA. Float64. ``signed`` keeps the sign (antisymmetric)."""
+    get_kernel = _get_imcoh_signed if signed else _get_imcoh
+    return run_pairwise_kernel(complex_signal, get_kernel)
 
 
 # =========================================================================

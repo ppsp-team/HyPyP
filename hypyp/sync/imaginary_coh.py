@@ -41,8 +41,48 @@ class ImCoh(BaseMetric):
     Imaginary Coherence uses only the imaginary part of the cross-spectrum,
     making it robust to volume conduction effects.
 
-    Mathematical formulation:
-        ImCoh = Im(⟨XY*⟩) / √(⟨|X|²⟩⟨|Y|²⟩)
+    Mathematical formulation, for channels i and j of one epoch and one
+    frequency, with sums over the time samples of the epoch:
+
+        signed ImCoh[i, j] = Im(Σ X_i X_j*) / √(Σ|X_i|² · Σ|X_j|²)
+
+        ImCoh[i, j] = |signed ImCoh[i, j]|   (default)
+
+    By default the absolute value is returned, in [0, 1], as in every
+    earlier release. With ``signed=True`` the sign is kept, in [-1, 1]: the
+    value at ``[i, j]`` is positive when the phase of channel i is ahead of
+    the phase of channel j by less than half a cycle, and the matrix is
+    antisymmetric, ``con[..., i, j] == -con[..., j, i]``. Nolte et al. (2004)
+    read this sign as which of the two signals is earlier; a lead and a lag
+    of the complementary part of the cycle give the same sign, so the sign
+    alone does not give the delay.
+
+    Parameters
+    ----------
+    optimization : str, list of str or None, optional
+        Computation backend; see ``BaseMetric``. ImCoh is implemented in
+        numpy, numba, torch and the CUDA kernels; there is no Metal kernel.
+    signed : bool, optional
+        Keep the sign of the imaginary part (default=False, the absolute
+        value). Through ``compute_sync`` or ``pair_connectivity``, pass
+        ``metric_params={'signed': True}``.
+
+    Raises
+    ------
+    TypeError
+        If ``signed`` is not a boolean.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from hypyp.sync import ImCoh
+    >>> t = np.arange(256) / 256
+    >>> x = np.stack([np.exp(2j * np.pi * (10 * t + 1 / 8)),  # 45 degrees ahead
+    ...               np.exp(2j * np.pi * 10 * t)])
+    >>> sig = x[np.newaxis, np.newaxis]  # (1 epoch, 1 frequency, 2 channels, 256)
+    >>> con = ImCoh(signed=True).compute(sig, 256, (0, 1, 3, 2))
+    >>> round(float(con[0, 0, 0, 1]), 4), round(float(con[0, 0, 1, 0]), 4)
+    (0.7071, -0.7071)
 
     References
     ----------
@@ -53,6 +93,15 @@ class ImCoh(BaseMetric):
 
     name = "imcoh"
     _dispatch_via_table = True
+
+    def __init__(self, optimization=None, signed: bool = False):
+        # a string such as "false" would be truthy, so only booleans pass
+        if not isinstance(signed, (bool, np.bool_)):
+            raise TypeError(
+                f"signed must be True or False, got {type(signed).__name__}"
+            )
+        self.signed = bool(signed)
+        super().__init__(optimization=optimization)
 
     def compute(
         self, complex_signal: np.ndarray, n_samp: int, transpose_axes: tuple
@@ -75,7 +124,8 @@ class ImCoh(BaseMetric):
         -------
         con : np.ndarray
             Imaginary Coherence connectivity matrix with shape
-            (n_epoch, n_freq, 2*n_ch, 2*n_ch).
+            (n_epoch, n_freq, 2*n_ch, 2*n_ch): the absolute value, or the
+            signed value when the metric was built with ``signed=True``.
         """
         return super().compute(complex_signal, n_samp, transpose_axes)
 
@@ -83,7 +133,7 @@ class ImCoh(BaseMetric):
         """CUDA kernel for Imaginary Coherence."""
         from .kernels.cuda_amplitude import imcoh_cuda
 
-        return imcoh_cuda(complex_signal)
+        return imcoh_cuda(complex_signal, signed=self.signed)
 
     def _compute_numpy(
         self, complex_signal: np.ndarray, n_samp: int, transpose_axes: tuple
@@ -93,7 +143,11 @@ class ImCoh(BaseMetric):
         s = np.imag(complex_signal)
         amp = np.abs(complex_signal) ** 2
         dphi = multiply_conjugate(c, s, transpose_axes=transpose_axes)
-        con = np.abs(np.imag(dphi)) / np.sqrt(
+        # Im(X_i X_j*), the sign of the phase lead of i over j
+        im_cross = np.imag(dphi)
+        if not self.signed:
+            im_cross = np.abs(im_cross)
+        con = im_cross / np.sqrt(
             np.einsum("nil,nik->nilk", np.nansum(amp, axis=3), np.nansum(amp, axis=3))
         )
         return con
@@ -104,14 +158,14 @@ class ImCoh(BaseMetric):
         """
         Numba JIT implementation of Imaginary Coherence.
 
-        Same fused kernel as Coh but returns |Im(cross-spectrum)| instead
-        of |cross-spectrum|. This keeps only the non-zero-lag component,
-        rejecting volume conduction artifacts.
+        Same fused kernel as Coh but returns |Im(cross-spectrum)| (or the
+        signed imaginary part) instead of |cross-spectrum|. This keeps only
+        the non-zero-lag component, rejecting volume conduction artifacts.
         """
         c = np.real(complex_signal)
         s = np.imag(complex_signal)
         with NUMBA_KERNEL_LOCK:
-            return _imcoh_numba_kernel(c, s)
+            return _imcoh_numba_kernel(c, s, self.signed)
 
     def _compute_torch(
         self, complex_signal: np.ndarray, n_samp: int, transpose_axes: tuple
@@ -144,7 +198,9 @@ class ImCoh(BaseMetric):
         power = torch.sum(amp, dim=3)
         den = torch.sqrt(torch.einsum("efi,efj->efij", power, power))
 
-        con = torch.abs(im_cross) / den
+        if not self.signed:
+            im_cross = torch.abs(im_cross)
+        con = im_cross / den
         return con.cpu().numpy()
 
 
@@ -152,12 +208,14 @@ class ImCoh(BaseMetric):
 if NUMBA_AVAILABLE:
 
     @njit(parallel=True, cache=True)
-    def _imcoh_numba_kernel(c, s):
+    def _imcoh_numba_kernel(c, s, signed):
         """
         Fused ImCoh: cross-spectrum imaginary part + power normalization.
 
         Same as Coh kernel but returns |im_sum| / sqrt(pow_i * pow_j)
-        instead of sqrt(re_sum² + im_sum²) / sqrt(pow_i * pow_j).
+        instead of sqrt(re_sum² + im_sum²) / sqrt(pow_i * pow_j). With
+        ``signed`` it returns im_sum / sqrt(pow_i * pow_j) at [i, j] and its
+        opposite at [j, i], since Im(X_j X_i*) = -Im(X_i X_j*).
         """
         n_ep, n_freq, n_ch, n_t = c.shape
         con = np.zeros((n_ep, n_freq, n_ch, n_ch))
@@ -184,10 +242,15 @@ if NUMBA_AVAILABLE:
                             )
                         denom = np.sqrt(power[i] * power[j])
                         if denom > 0:
-                            val = np.abs(im_sum) / denom
+                            if signed:
+                                val = im_sum / denom
+                            else:
+                                val = np.abs(im_sum) / denom
                         else:
                             val = 0.0
                         con[e, f, i, j] = val
-                        con[e, f, j, i] = val  # symmetry
+                        if j != i:
+                            # antisymmetric when signed, symmetric otherwise
+                            con[e, f, j, i] = -val if signed else val
 
         return con

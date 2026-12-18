@@ -41,6 +41,7 @@ Per-metric mathematical details and references live in each metric
 class's docstring.
 """
 
+import inspect
 from typing import Optional, Union
 
 from .base import (
@@ -107,7 +108,9 @@ __all__ = [
 
 
 def get_metric(
-    mode: str, optimization: Optional[Union[str, list]] = None
+    mode: str,
+    optimization: Optional[Union[str, list]] = None,
+    metric_params: Optional[dict] = None,
 ) -> BaseMetric:
     """
     Get a connectivity metric instance by name.
@@ -124,6 +127,11 @@ def get_metric(
         ``['metal', 'numba']``, tried in order: the first backend that can
         run on the machine is used, numpy with a warning when none can.
         See BaseMetric for fallback behavior.
+    metric_params : dict, optional
+        Parameters of the metric itself, passed to its class as keyword
+        arguments, such as ``{'signed': True}`` for 'imcoh' (see
+        ``ImCoh``). Default: none. A parameter the metric's class does not
+        take raises ``TypeError``.
 
     Returns
     -------
@@ -138,7 +146,8 @@ def get_metric(
         a backend.
     TypeError
         If a list given as ``optimization`` holds something that is not a
-        string.
+        string, if ``metric_params`` is not a dict, holds
+        ``'optimization'``, or holds a parameter the metric does not take.
 
     Examples
     --------
@@ -146,6 +155,7 @@ def get_metric(
     >>> plv = get_metric('plv', optimization='auto')          # benchmark-driven
     >>> pli = get_metric('pli', optimization=['metal', 'numba'])  # your order
     >>> wpli = get_metric('wpli', optimization='numba')       # numba, on the CPU
+    >>> imcoh = get_metric('imcoh', metric_params={'signed': True})  # signed
     """
     mode_lower = mode.lower()
     # a name registered in METRICS wins, so an alias never hides a metric
@@ -156,4 +166,60 @@ def get_metric(
         available = ", ".join(METRICS.keys())
         raise ValueError(f"Unknown metric mode '{mode}'. Available: {available}")
 
-    return METRICS[mode_lower](optimization=optimization)
+    metric_class = METRICS[mode_lower]
+    params = _check_metric_params(metric_class, mode_lower, metric_params)
+    return metric_class(optimization=optimization, **params)
+
+
+def _check_metric_params(metric_class, mode: str, metric_params) -> dict:
+    """
+    Validate ``metric_params`` against the constructor of ``metric_class``.
+
+    The check happens before construction so that the error names the
+    metric and the parameters it takes, rather than Python's generic
+    "unexpected keyword argument" raised from ``BaseMetric.__init__``.
+
+    Parameters
+    ----------
+    metric_class : type
+        The metric class that will be built.
+    mode : str
+        The metric's registered name, used in error messages.
+    metric_params : dict or None
+        The parameters to check.
+
+    Returns
+    -------
+    params : dict
+        A shallow copy of ``metric_params`` (empty when it is None).
+
+    Raises
+    ------
+    TypeError
+        If ``metric_params`` is not a dict, holds ``'optimization'`` (which
+        has its own argument), or holds a name the constructor does not take.
+    """
+    if metric_params is None:
+        return {}
+    if not isinstance(metric_params, dict):
+        raise TypeError(
+            f"metric_params must be a dict, got {type(metric_params).__name__}"
+        )
+    if "optimization" in metric_params:
+        raise TypeError("pass 'optimization' as its own argument, not in metric_params")
+    signature = inspect.signature(metric_class.__init__)
+    accepted = [
+        name
+        for name, p in signature.parameters.items()
+        if name not in ("self", "optimization")
+        and p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)
+    ]
+    takes_any = any(p.kind is p.VAR_KEYWORD for p in signature.parameters.values())
+    unknown = [name for name in metric_params if name not in accepted]
+    if unknown and not takes_any:
+        takes = ", ".join(repr(n) for n in accepted) if accepted else "none"
+        raise TypeError(
+            f"metric '{mode}' takes no parameter {', '.join(map(repr, unknown))}"
+            f" in metric_params; its parameters: {takes}"
+        )
+    return dict(metric_params)
