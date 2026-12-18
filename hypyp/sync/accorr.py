@@ -44,6 +44,7 @@ from .base import (
     TORCH_AVAILABLE,
     MPS_AVAILABLE,
     NUMBA_AVAILABLE,
+    NUMBA_KERNEL_LOCK,
 )
 
 # Conditional imports for optional backends
@@ -226,9 +227,10 @@ class ACCorr(BaseMetric):
 
         # Denominator via numba JIT
         angle = np.angle(complex_signal)
-        den = _accorr_den_numba(
-            n_epochs, n_freq, n_ch_total, angle, m_adj_all, n_adj_all
-        )
+        with NUMBA_KERNEL_LOCK:
+            den = _accorr_den_numba(
+                n_epochs, n_freq, n_ch_total, angle, m_adj_all, n_adj_all
+            )
 
         den = np.where(den == 0, 1, den)
         con = num / den

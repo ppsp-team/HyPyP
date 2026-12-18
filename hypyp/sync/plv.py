@@ -17,7 +17,13 @@ Measuring phase synchrony in brain signals. *Human Brain Mapping*,
 
 import numpy as np
 
-from .base import BaseMetric, multiply_conjugate, TORCH_AVAILABLE, NUMBA_AVAILABLE
+from .base import (
+    BaseMetric,
+    multiply_conjugate,
+    TORCH_AVAILABLE,
+    NUMBA_AVAILABLE,
+    NUMBA_KERNEL_LOCK,
+)
 
 if TORCH_AVAILABLE:
     import torch
@@ -105,7 +111,8 @@ class PLV(BaseMetric):
         phase = complex_signal / np.abs(complex_signal)
         c = np.real(phase)
         s = np.imag(phase)
-        return _plv_numba_kernel(c, s, n_samp)
+        with NUMBA_KERNEL_LOCK:
+            return _plv_numba_kernel(c, s, n_samp)
 
     def _compute_torch(
         self, complex_signal: np.ndarray, n_samp: int, transpose_axes: tuple

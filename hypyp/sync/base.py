@@ -42,6 +42,7 @@ should be a code edit (with a tests/benchmarks update) — not a config
 change.
 """
 
+import threading
 import warnings
 from abc import ABC
 from typing import Optional
@@ -89,6 +90,18 @@ except Exception as exc:
             f"({type(exc).__name__}: {exc}). The numba backend is disabled.",
             UserWarning,
         )
+
+# numba's default threading layer ("workqueue") aborts the whole process, with
+# "Concurrent access has been detected", when two Python threads run parallel
+# (prange) code at the same time; the abort cannot be caught. The layer that is
+# thread-safe by design ("tbb") has no wheel for Apple Silicon or Linux on ARM.
+# Every numba kernel of hypyp.sync therefore runs under this one process-wide
+# lock: one lock for all kernels, because the work queue is shared by all of
+# them. A kernel already spreads over every core, so queueing callers costs
+# little. Parallel numba code outside HyPyP, run in another thread at the same
+# moment, is not covered by this lock.
+# See https://numba.readthedocs.io/en/stable/user/threading-layer.html
+NUMBA_KERNEL_LOCK = threading.Lock()
 
 # Custom kernel backends
 from .kernels import METAL_AVAILABLE, CUPY_AVAILABLE

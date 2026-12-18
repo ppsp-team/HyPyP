@@ -17,7 +17,7 @@ oscillatory activity. *Nature Neuroscience*, 15(6), 884-890.
 
 import numpy as np
 
-from .base import BaseMetric, TORCH_AVAILABLE, NUMBA_AVAILABLE
+from .base import BaseMetric, TORCH_AVAILABLE, NUMBA_AVAILABLE, NUMBA_KERNEL_LOCK
 
 if TORCH_AVAILABLE:
     import torch
@@ -106,7 +106,8 @@ class EnvCorr(BaseMetric):
         tensor allocations — accumulates in CPU registers.
         """
         env = np.abs(complex_signal)
-        return _envcorr_numba_kernel(env)
+        with NUMBA_KERNEL_LOCK:
+            return _envcorr_numba_kernel(env)
 
     def _compute_torch(
         self, complex_signal: np.ndarray, n_samp: int, transpose_axes: tuple

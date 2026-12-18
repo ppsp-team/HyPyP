@@ -19,7 +19,7 @@ squaring in PowCorr amplifies them).
 
 import numpy as np
 
-from .base import BaseMetric, TORCH_AVAILABLE, NUMBA_AVAILABLE
+from .base import BaseMetric, TORCH_AVAILABLE, NUMBA_AVAILABLE, NUMBA_KERNEL_LOCK
 
 if TORCH_AVAILABLE:
     import torch
@@ -108,7 +108,8 @@ class PowCorr(BaseMetric):
         tensor allocations — accumulates in CPU registers.
         """
         env = np.abs(complex_signal) ** 2
-        return _powcorr_numba_kernel(env)
+        with NUMBA_KERNEL_LOCK:
+            return _powcorr_numba_kernel(env)
 
     def _compute_torch(
         self, complex_signal: np.ndarray, n_samp: int, transpose_axes: tuple
