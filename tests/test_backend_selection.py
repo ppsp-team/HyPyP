@@ -293,11 +293,29 @@ def test_auto_with_bindings_but_no_usable_device(machine, name, problem):
     assert problem in messages[0]
 
 
-def test_auto_moves_past_cuda_kernels_that_cannot_compile(machine):
+@pytest.mark.parametrize("mode", list(METRICS))
+def test_auto_moves_past_cuda_kernels_that_cannot_compile(machine, mode):
     """With torch on CUDA and CUDA headers missing, 'auto' uses torch on the
-    GPU instead of selecting kernels that fail at the first computation."""
+    GPU instead of selecting kernels that fail at the first computation, and
+    says why, since the kernels are what the table prefers (the default
+    state of a cluster where CUDA_PATH is not set)."""
     machine("cuda_no_headers_torch")
-    assert _select("pli", optimization="auto") == ("torch", "cuda", [])
+    backend, device, messages = _select(mode, optimization="auto")
+    assert (backend, device) == ("torch", "cuda")
+    assert len(messages) == 1
+    assert "cannot use the preferred backend" in messages[0]
+    assert f"'cuda_kernel': {NO_HEADERS}" in messages[0]
+    assert "CUDA_PATH" in messages[0]
+    assert "Using 'torch' instead" in messages[0]
+
+
+def test_auto_says_nothing_when_the_preferred_backend_runs(machine):
+    """The new warning is about kernels that cannot run, not about torch
+    being absent: a Mac without torch reaches Metal for PLI in silence."""
+    machine("mac_no_torch")
+    assert _select("pli", optimization="auto") == ("metal", "mps", [])
+    machine("cuda_no_torch")
+    assert _select("pli", optimization="auto") == ("cuda_kernel", "cuda", [])
 
 
 def test_auto_never_selects_torch_on_the_cpu(machine, monkeypatch):

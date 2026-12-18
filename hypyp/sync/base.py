@@ -994,6 +994,9 @@ class BaseMetric(ABC):
         probes of ``hypyp.sync.kernels`` run once per process, here and not
         at import. On the platform found, torch counts only when it sees
         that platform's GPU, so 'auto' never selects torch on the CPU.
+        When a Metal or CUDA kernel ranked first cannot run on the device
+        (for instance CUDA headers that CuPy cannot find) and a later
+        backend is selected, a warning gives the reason.
         On CPU-only machines, warns and falls back to numba → numpy; the
         warning gives the reason when Metal or CuPy is installed but cannot
         run.
@@ -1054,6 +1057,12 @@ class BaseMetric(ABC):
         # Backends the metric implements but this machine cannot run, with
         # the reason, for the same warning.
         cannot_run = []
+        # Kernel backends ranked above the one finally selected but whose
+        # device cannot run them. Passing over them without a word would
+        # hide, for instance, CUDA headers that CuPy cannot find, which is
+        # the default state of some clusters: torch then runs instead of the
+        # kernels the table prefers, and the user is never told why.
+        skipped_kernels = []
         for backend in priority:
             if not cls.supports(backend):
                 label = cls._BACKEND_LABELS.get(backend)
@@ -1079,6 +1088,14 @@ class BaseMetric(ABC):
                     unimplemented.append(label)
                 continue
             if can_run(backend):
+                if skipped_kernels:
+                    warnings.warn(
+                        f"optimization='auto' cannot use the preferred backend of "
+                        f"{cls.name!r} on this machine "
+                        f"({'; '.join(skipped_kernels)}). Using {backend!r} instead.",
+                        UserWarning,
+                        stacklevel=4,
+                    )
                 if backend == "torch":
                     return cls._resolve_torch()
                 return backend, cls._BACKEND_DEVICES[backend]
@@ -1090,6 +1107,7 @@ class BaseMetric(ABC):
                 )
             else:
                 why = _device_problem(backend)
+                skipped_kernels.append(f"{backend!r}: {why}")
             cannot_run.append(f"{backend!r}: {why}")
 
         # No GPU backend from priority list available — fall back. When a
