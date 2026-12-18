@@ -1621,6 +1621,10 @@ class TestBackendCapability:
             patch("hypyp.sync.base.TORCH_AVAILABLE", False),
             patch("hypyp.sync.base.MPS_AVAILABLE", False),
             patch("hypyp.sync.base.CUDA_AVAILABLE", False),
+            # Without torch, 'auto' also finds a GPU through the kernels: hide
+            # them too, so that the CPU fallback is what is tested.
+            patch("hypyp.sync.base.METAL_AVAILABLE", False),
+            patch("hypyp.sync.base.CUPY_AVAILABLE", False),
         ):
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
@@ -1734,6 +1738,10 @@ class TestBackendCapability:
             patch("hypyp.sync.base.TORCH_AVAILABLE", False),
             patch("hypyp.sync.base.MPS_AVAILABLE", False),
             patch("hypyp.sync.base.CUDA_AVAILABLE", False),
+            # Without torch, 'auto' also finds a GPU through the kernels: hide
+            # them too, so that the CPU fallback is what is tested.
+            patch("hypyp.sync.base.METAL_AVAILABLE", False),
+            patch("hypyp.sync.base.CUPY_AVAILABLE", False),
         ):
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
