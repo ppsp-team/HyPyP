@@ -65,9 +65,11 @@ class ACCorr(BaseMetric):
 
     Parameters
     ----------
-    optimization : str, optional
-        Optimization strategy: None, 'auto', 'numba', 'torch'.
-        See BaseMetric for fallback behavior.
+    optimization : str or list of str, optional
+        Optimization strategy: None or 'numpy', 'auto', 'numba', 'torch',
+        'metal', 'cuda_kernel', or a list of these backend names tried in
+        order, such as ``['metal', 'numba']``. See BaseMetric for fallback
+        behavior.
     show_progress : bool, optional
         If True, display a progress bar during computation. Default is True.
 
