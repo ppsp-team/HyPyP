@@ -207,6 +207,32 @@ def buffer_from_array(device, array):
     )
 
 
+def empty_float32_buffer(device, shape):
+    """Allocate a shared float32 Metal buffer and a NumPy view of its memory.
+
+    Writing into the view writes into the buffer the GPU reads, with no
+    intermediate host copy.
+
+    Parameters
+    ----------
+    device : MTLDevice
+    shape : tuple of int
+
+    Returns
+    -------
+    buffer : MTLBuffer
+    view : np.ndarray, shape ``shape``, float32
+        Writable, C-contiguous, backed by the buffer's shared memory.
+    """
+    nbytes = int(np.prod(shape)) * 4
+    buffer = require_buffer(
+        device.newBufferWithLength_options_(nbytes, Metal.MTLResourceStorageModeShared),
+        nbytes,
+    )
+    view = np.frombuffer(buffer.contents().as_buffer(nbytes), dtype=np.float32)
+    return buffer, view.reshape(shape)
+
+
 def float32_buffer(device, source, shape):
     """Create a shared Metal buffer holding ``source`` cast to float32.
 
@@ -228,13 +254,8 @@ def float32_buffer(device, source, shape):
     -------
     MTLBuffer
     """
-    nbytes = int(np.prod(shape)) * 4
-    buffer = require_buffer(
-        device.newBufferWithLength_options_(nbytes, Metal.MTLResourceStorageModeShared),
-        nbytes,
-    )
-    view = np.frombuffer(buffer.contents().as_buffer(nbytes), dtype=np.float32)
-    np.copyto(view.reshape(shape), source.reshape(shape), casting="same_kind")
+    buffer, view = empty_float32_buffer(device, shape)
+    np.copyto(view, source.reshape(shape), casting="same_kind")
     return buffer
 
 
