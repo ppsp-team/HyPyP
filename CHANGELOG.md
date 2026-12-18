@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- `hypyp.sync`: when the first Metal computation of a process was started from several Python threads at once, some threads failed with `KeyError: 'MTLCreateSystemDefaultDevice'`, because PyObjC looks up the Metal names lazily and that first lookup is not thread-safe. The names are now looked up when `hypyp.sync.kernels` is imported. Results are unchanged
+
 ## [0.6.2] - 2026-10-04
 
 ### Fixed
