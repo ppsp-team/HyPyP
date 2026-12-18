@@ -16,7 +16,7 @@ share the pair-iteration scaffolding from
 import numpy as np
 
 from . import CUPY_AVAILABLE
-from ._cuda_dispatch import run_pairwise_kernel
+from ._cuda_dispatch import check_index_range, run_pairwise_kernel
 
 if CUPY_AVAILABLE:
     import cupy as cp
@@ -150,6 +150,9 @@ def _get_plv():
 
 def plv_cuda(complex_signal):
     """PLV via CUDA. Phase-normalizes then cross-spectrum. Float64."""
+    # Checked here as well, before the host-side normalisation copies the input.
+    E, F, C, T = complex_signal.shape
+    check_index_range(E * F, C, T)
     z = complex_signal / np.abs(complex_signal)
     return run_pairwise_kernel(z, _get_plv)
 
@@ -203,5 +206,8 @@ def _get_ccorr():
 
 def ccorr_cuda(complex_signal):
     """CCorr via CUDA. Phase-normalizes then angle-free Pearson. Float64."""
+    # Checked here as well, before the host-side normalisation copies the input.
+    E, F, C, T = complex_signal.shape
+    check_index_range(E * F, C, T)
     z = complex_signal / np.abs(complex_signal)
     return run_pairwise_kernel(z, _get_ccorr)
