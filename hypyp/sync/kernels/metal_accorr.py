@@ -9,7 +9,9 @@ This module uses an extended buffer layout (3 input buffers: s, c, angle)
 instead of the standard 2-buffer layout used by other metrics.
 """
 
+import contextvars
 import struct
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 
 import numpy as np
@@ -21,7 +23,7 @@ from ._metal_dispatch import (
     buffer_from_array,
     check_completed,
     check_index_range,
-    float32_buffer,
+    empty_float32_buffer,
     make_const_buffer,
     pair_indices,
     require_buffer,
@@ -121,6 +123,80 @@ def _compile_accorr():
     return device, pipeline
 
 
+# Complex values normalised per block of epoch-frequency slices: 16 MiB of
+# complex128, so at most a few blocks of intermediates exist at a time.
+_BLOCK_ELEMENTS = 1 << 20
+# Threads that prepare the blocks. Measured on an M4 Max (12 performance
+# cores) with 8 threads: a call with 256 MiB float32 inputs went from 1574 to
+# 289 ms, one with 16 MiB from 97 to 17.5 ms.
+_PREP_THREADS = 8
+
+
+def _prepare_inputs(device, complex_signal, shape):
+    """Normalise the signal and write the three float32 inputs of the kernel.
+
+    Computes ``z = x / |x|`` and ``angle(x)`` block by block over the
+    epoch-frequency slices and casts each block straight into the shared
+    buffers (s = imag(z), c = real(z), angle). The arithmetic is NumPy's,
+    element by element, so the buffers are bit-identical to those of the
+    whole-array computation whatever the blocks; block-wise, the host memory
+    of a call no longer holds a complex copy of the whole input.
+
+    This preparation is most of the time of a large call (1.42 s of 1.50 s
+    with 256 MiB float32 inputs on an M4 Max, the GPU part being about
+    80 ms), and NumPy releases the GIL inside these operations, so when there
+    is more than one block they are prepared by a pool of ``_PREP_THREADS``
+    threads, each writing its own slices. A call small enough to fit in one
+    block runs in the calling thread, without a pool.
+
+    Parameters
+    ----------
+    device : MTLDevice
+    complex_signal : np.ndarray, shape (E, F, C, T), complex
+    shape : tuple of int
+        ``(E * F, C, T)``.
+
+    Returns
+    -------
+    tuple of MTLBuffer
+        ``(s, c, angle)``, float32.
+    """
+    n_ef, n_ch, n_t = shape
+    x = complex_signal.reshape(shape)
+    buf_s, s = empty_float32_buffer(device, shape)
+    buf_c, c = empty_float32_buffer(device, shape)
+    buf_a, a = empty_float32_buffer(device, shape)
+
+    per_block = max(1, _BLOCK_ELEMENTS // (n_ch * n_t))
+    n_blocks = -(-n_ef // per_block)
+    if n_blocks > 1:
+        # Smaller blocks than the memory bound so that every thread gets work.
+        per_block = max(1, min(per_block, -(-n_ef // (4 * _PREP_THREADS))))
+
+    def prepare(start):
+        stop = start + per_block
+        xk = x[start:stop]
+        z = xk / np.abs(xk)
+        s[start:stop] = np.imag(z)
+        c[start:stop] = np.real(z)
+        a[start:stop] = np.angle(xk)
+
+    starts = range(0, n_ef, per_block)
+    if n_blocks > 1:
+        # NumPy keeps its floating-point error state (np.errstate) in a
+        # context variable, which worker threads do not inherit: each block
+        # runs in a copy of the caller's context so that the caller's
+        # setting still applies.
+        contexts = [contextvars.copy_context() for _ in starts]
+        with ThreadPoolExecutor(max_workers=_PREP_THREADS) as pool:
+            # list() re-raises the first exception of a block, if any.
+            list(pool.map(lambda ctx, start: ctx.run(prepare, start), contexts, starts))
+    else:
+        for start in starts:
+            prepare(start)
+    return buf_s, buf_c, buf_a
+
+
 def accorr_metal(complex_signal: np.ndarray) -> np.ndarray:
     """
     ACCorr via Metal. Two-pass kernel: cross-products + sin^2 denominator.
@@ -133,14 +209,9 @@ def accorr_metal(complex_signal: np.ndarray) -> np.ndarray:
     n_ef = E * F
     check_index_range(n_ef, C, T)
 
-    # Metal buffers — extended layout for ACCorr. The float32 casts are
-    # written straight into shared buffers (see ``float32_buffer``).
+    # Metal buffers — extended layout for ACCorr.
     shape = (n_ef, C, T)
-    z = complex_signal / np.abs(complex_signal)
-    buf_s = float32_buffer(device, np.imag(z), shape)
-    buf_c = float32_buffer(device, np.real(z), shape)
-    del z
-    buf_angle = float32_buffer(device, np.angle(complex_signal), shape)
+    buf_s, buf_c, buf_angle = _prepare_inputs(device, complex_signal, shape)
     out_nbytes = n_ef * C * C * 4
     buf_out = require_buffer(
         device.newBufferWithLength_options_(
