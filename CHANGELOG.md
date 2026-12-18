@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Fixed
+- `hypyp.sync`: with PyObjC 13, the first Metal computation crashed Python with a segmentation fault, because PyObjC 13 releases the buffers it creates and HyPyP released them a second time by hand. The manual releases are removed and the `metal` extra now requires `pyobjc-framework-Metal>=13`; GPU memory stays flat over repeated calls. A buffer the device cannot allocate now raises `MemoryError`, and a Metal computation that does not complete raises `RuntimeError`, instead of returning an all-zero matrix as if it were a result (#349)
+- `hypyp.sync`: the Metal kernels index their buffers with 32-bit integers. Past 2**32 elements in an input or output buffer the index wrapped around, the last epochs overwrote the first ones and no error was raised. Such inputs are now refused with a `ValueError` that names the limit, before any data is copied (#298)
 - `hypyp.sync`: when the first Metal computation of a process was started from several Python threads at once, some threads failed with `KeyError: 'MTLCreateSystemDefaultDevice'`, because PyObjC looks up the Metal names lazily and that first lookup is not thread-safe. The names are now looked up when `hypyp.sync.kernels` is imported. Results are unchanged
 
 ## [0.6.2] - 2026-10-04
