@@ -11,7 +11,7 @@ target has 9.7 TFLOPS of fp64).
 import numpy as np
 
 from . import CUPY_AVAILABLE
-from ._cuda_dispatch import check_index_range
+from ._cuda_dispatch import check_index_range, pair_indices
 
 if CUPY_AVAILABLE:
     import cupy as cp
@@ -108,14 +108,10 @@ def accorr_cuda(complex_signal):
         dtype=cp.float64,
     )
 
-    idx_i, idx_j = [], []
-    for i in range(C):
-        for j in range(i, C):
-            idx_i.append(i)
-            idx_j.append(j)
-    pairs_i = cp.asarray(np.array(idx_i, dtype=np.int32))
-    pairs_j = cp.asarray(np.array(idx_j, dtype=np.int32))
-    n_pairs = len(idx_i)
+    idx_i, idx_j = pair_indices(C)
+    pairs_i = cp.asarray(idx_i)
+    pairs_j = cp.asarray(idx_j)
+    n_pairs = idx_i.size
 
     out = cp.zeros((n_ef, C, C), dtype=cp.float64)
 
@@ -129,9 +125,8 @@ def accorr_cuda(complex_signal):
         (s_flat, c_flat, angle_flat, out, pairs_i, pairs_j, n_ef, C, T, n_pairs),
     )
 
-    result = cp.asnumpy(out).reshape(E, F, C, C)
-
-    # Explicit cleanup: force immediate GPU memory release (not relying on GC)
-    cp.get_default_memory_pool().free_all_blocks()
-
-    return result
+    # No free_all_blocks() here: it ran while this call's buffers were still
+    # alive, so it released none of them, and it emptied the cached blocks of
+    # any other CuPy code in the process (measured on H100 and A100, #309);
+    # see the Notes of run_pairwise_kernel for how to release the pool.
+    return cp.asnumpy(out).reshape(E, F, C, C)

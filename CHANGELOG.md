@@ -8,6 +8,10 @@
 - `hypyp.sync`: when the first Metal computation of a process was started from several Python threads at once, some threads failed with `KeyError: 'MTLCreateSystemDefaultDevice'`, because PyObjC looks up the Metal names lazily and that first lookup is not thread-safe. The names are now looked up when `hypyp.sync.kernels` is imported. Results are unchanged
 - `hypyp.sync`: the CUDA kernels (`optimization='cuda_kernel'`) index their buffers with 32-bit signed integers. An input of more than 2**31 elements per buffer, about 17 GB in float64, made the kernel fail with an illegal-address error after the data had been copied to the GPU, and left the CUDA context of the process unusable. Such an input now raises a `ValueError` that names the limit, before anything is copied. Smaller inputs are unchanged (#298)
 
+### Changed
+- `hypyp.sync`: the CUDA kernels (`optimization='cuda_kernel'`) no longer call `free_all_blocks()` on CuPy's default memory pool at the end of every call. The call ran while the buffers of the call were still alive, so it released none of them and did not do what its comment promised, and it emptied the cached blocks of any other CuPy code in the process. Measured on an H100 and an A100, the time of a call and the device memory the pool keeps between calls (one call's buffers) are the same with and without it. To give the memory back to the driver, call `cupy.get_default_memory_pool().free_all_blocks()` once the results are no longer needed. Computed values are unchanged (#309)
+- `hypyp.sync`: the channel-pair indices of the CUDA kernels are built once per channel count with `numpy.triu_indices` instead of a Python double loop on every call, which cost 1.2 ms per call at 256 channels. The pairs and their order are unchanged (#309)
+
 ## [0.6.2] - 2026-10-04
 
 ### Fixed
