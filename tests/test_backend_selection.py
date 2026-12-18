@@ -1,12 +1,9 @@
 """Backend selection: ``optimization`` as a name, a list of names or 'auto'.
 
 The selection itself is exercised on simulated machines: the availability
-flags of ``hypyp.sync.base`` are patched, and nothing is computed on an
+flags of ``hypyp.sync.base`` are patched, together with the result of the
+device probe of ``hypyp.sync.kernels``, and nothing is computed on an
 accelerated backend, so every test runs on any machine.
-
-The test marked ``xfail(strict=True)`` describes a selection of
-``optimization='auto'`` that is kept as it is (#304): it passes, and so fails
-strictly, once that selection is changed on purpose.
 """
 
 import warnings
@@ -34,6 +31,36 @@ MACHINES = {
     "cpu_torch": dict(
         TORCH=True, MPS=False, CUDA=False, NUMBA=True, METAL=False, CUPY=False
     ),
+    # Bindings installed, but no device the kernels can use (#304).
+    "mac_no_device": dict(
+        TORCH=False, MPS=False, CUDA=False, NUMBA=True, METAL=True, CUPY=False
+    ),
+    "cuda_node_no_gpu": dict(
+        TORCH=False, MPS=False, CUDA=False, NUMBA=True, METAL=False, CUPY=True
+    ),
+    "cuda_no_headers": dict(
+        TORCH=False, MPS=False, CUDA=False, NUMBA=True, METAL=False, CUPY=True
+    ),
+    "cuda_no_headers_torch": dict(
+        TORCH=True, MPS=False, CUDA=True, NUMBA=True, METAL=False, CUPY=True
+    ),
+}
+
+#: What the device probe reports on the simulated machines where it fails;
+#: on every other machine it reports a working device.
+NO_HEADERS = (
+    "CuPy sees a GPU but cannot compile and run a kernel (RuntimeError: "
+    "Failed to find CUDA headers). If the message is about CUDA headers, set "
+    "CUDA_PATH to the CUDA toolkit CuPy was built for"
+)
+DEVICE_PROBLEMS = {
+    "mac_no_device": {"metal": "Metal finds no GPU device on this machine"},
+    "cuda_node_no_gpu": {
+        "cuda_kernel": "CuPy sees no usable GPU (CUDARuntimeError: "
+        "cudaErrorInsufficientDriver)"
+    },
+    "cuda_no_headers": {"cuda_kernel": NO_HEADERS},
+    "cuda_no_headers_torch": {"cuda_kernel": NO_HEADERS},
 }
 
 VALID_NAMES = ("numpy", "numba", "torch", "metal", "cuda_kernel")
@@ -46,6 +73,8 @@ def machine(monkeypatch):
     def simulate(name: str) -> None:
         for short, value in MACHINES[name].items():
             monkeypatch.setattr(base, f"{short}_AVAILABLE", value)
+        problems = DEVICE_PROBLEMS.get(name, {})
+        monkeypatch.setattr(base, "_probe_device", problems.get)
 
     return simulate
 
@@ -219,21 +248,84 @@ def test_list_with_numpy_never_warns(machine):
 
 
 # ---------------------------------------------------------------------------
-# optimization='auto': truthful warnings, unchanged selection
+# optimization='auto': truthful warnings; the GPU is found without torch
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
-    "name, label", [("mac_no_torch", "Metal"), ("cuda_no_torch", "CUDA kernels")]
+    "name, backend, device",
+    [("mac_no_torch", "metal", "mps"), ("cuda_no_torch", "cuda_kernel", "cuda")],
 )
-def test_auto_without_torch_names_the_installed_kernels(machine, name, label):
-    """Without torch the platform cannot be detected; the warning used to say
-    "No GPU available" although Metal or CuPy was there."""
+def test_auto_without_torch_selects_the_kernels(machine, name, backend, device):
+    """#304: the platform is detected through the Metal and CUDA device
+    probes too, so torch is not needed to reach the custom kernels."""
     machine(name)
-    backend, _, messages = _select("pli", optimization="auto")
+    assert _select("pli", optimization="auto") == (backend, device, [])
+
+
+def test_auto_without_torch_on_a_mac_explains_the_torch_metrics(machine):
+    """On a Mac without torch, a metric whose only Mac GPU backend is torch
+    falls back to the CPU, and the warning says that torch is missing."""
+    machine("mac_no_torch")
+    backend, _, messages = _select("plv", optimization="auto")
     assert backend == "numba"
-    assert any("torch is not installed" in m and label in m for m in messages)
-    assert not any("No GPU available" in m for m in messages)
+    assert len(messages) == 1
+    assert "platform 'mps'" in messages[0]
+    assert "'torch': torch is not installed" in messages[0]
+
+
+@pytest.mark.parametrize(
+    "name, problem",
+    [
+        ("mac_no_device", "Metal finds no GPU device"),
+        ("cuda_node_no_gpu", "CuPy sees no usable GPU"),
+        ("cuda_no_headers", "CUDA_PATH"),
+    ],
+)
+def test_auto_with_bindings_but_no_usable_device(machine, name, problem):
+    """Bindings that import but cannot run: 'auto' stays on the CPU and the
+    warning gives the reason the probe found, instead of a bare "No GPU"."""
+    machine(name)
+    backend, device, messages = _select("pli", optimization="auto")
+    assert (backend, device) == ("numba", "cpu")
+    assert len(messages) == 1
+    assert "No usable GPU found" in messages[0]
+    assert problem in messages[0]
+
+
+@pytest.mark.parametrize("mode", list(METRICS))
+def test_auto_moves_past_cuda_kernels_that_cannot_compile(machine, mode):
+    """With torch on CUDA and CUDA headers missing, 'auto' uses torch on the
+    GPU instead of selecting kernels that fail at the first computation, and
+    says why, since the kernels are what the table prefers (the default
+    state of a cluster where CUDA_PATH is not set)."""
+    machine("cuda_no_headers_torch")
+    backend, device, messages = _select(mode, optimization="auto")
+    assert (backend, device) == ("torch", "cuda")
+    assert len(messages) == 1
+    assert "cannot use the preferred backend" in messages[0]
+    assert f"'cuda_kernel': {NO_HEADERS}" in messages[0]
+    assert "CUDA_PATH" in messages[0]
+    assert "Using 'torch' instead" in messages[0]
+
+
+def test_auto_says_nothing_when_the_preferred_backend_runs(machine):
+    """The new warning is about kernels that cannot run, not about torch
+    being absent: a Mac without torch reaches Metal for PLI in silence."""
+    machine("mac_no_torch")
+    assert _select("pli", optimization="auto") == ("metal", "mps", [])
+    machine("cuda_no_torch")
+    assert _select("pli", optimization="auto") == ("cuda_kernel", "cuda", [])
+
+
+def test_auto_never_selects_torch_on_the_cpu(machine, monkeypatch):
+    """When the platform comes from a device probe and torch sees no GPU,
+    torch is skipped: 'auto' would otherwise run torch on the CPU."""
+    machine("mac_no_torch")
+    monkeypatch.setattr(base, "TORCH_AVAILABLE", True)
+    backend, _, messages = _select("plv", optimization="auto")
+    assert backend == "numba"
+    assert "torch does not see the mps GPU" in messages[0]
 
 
 def test_auto_on_a_cpu_machine_keeps_its_warning(machine):
@@ -245,26 +337,73 @@ def test_auto_on_a_cpu_machine_keeps_its_warning(machine):
 
 @pytest.mark.parametrize("mode", list(METRICS))
 @pytest.mark.parametrize("name", list(MACHINES))
-def test_default_auto_selection_unchanged(machine, mode, name):
-    """The AUTO_PRIORITY table and the fallbacks give the 0.6.2 selection."""
+def test_default_auto_selection(machine, mode, name):
+    """The AUTO_PRIORITY table and the fallbacks give the 0.6.2 selection,
+    except without torch, where the kernels are now reached (#304)."""
+    kernels_on_mac = mode in ("pli", "wpli", "accorr")
     expected = {
-        "mac": "metal" if mode in ("pli", "wpli", "accorr") else "torch",
-        "mac_no_torch": "numba",
+        "mac": "metal" if kernels_on_mac else "torch",
+        "mac_no_torch": "metal" if kernels_on_mac else "numba",
         "cuda": "cuda_kernel",
-        "cuda_no_torch": "numba",
+        "cuda_no_torch": "cuda_kernel",
         "cpu": "numba",
         "cpu_torch": "numba",
+        "mac_no_device": "numba",
+        "cuda_node_no_gpu": "numba",
+        "cuda_no_headers": "numba",
+        "cuda_no_headers_torch": "torch",
     }[name]
     machine(name)
     assert _select(mode, optimization="auto")[0] == expected
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#304: without torch, auto cannot select the Metal kernels"
+@pytest.mark.parametrize(
+    "name, backend",
+    [
+        ("mac_no_device", "metal"),
+        ("cuda_node_no_gpu", "cuda_kernel"),
+        ("cuda_no_headers", "cuda_kernel"),
+    ],
 )
-def test_auto_without_torch_selects_metal(machine):
-    machine("mac_no_torch")
-    assert _select("pli", optimization="auto")[0] == "metal"
+def test_explicit_kernels_without_usable_device_fall_back(machine, name, backend):
+    """An explicit request on a machine whose bindings import but cannot run
+    warns with the reason and computes in numpy, as when the bindings are
+    absent; it used to be accepted and to fail at the first computation."""
+    machine(name)
+    selected, device, messages = _select("pli", optimization=backend)
+    assert (selected, device) == ("numpy", "cpu")
+    assert len(messages) == 1
+    assert f"optimization={backend!r} cannot run here" in messages[0]
+    assert DEVICE_PROBLEMS[name][backend] in messages[0]
+
+
+@pytest.mark.parametrize(
+    "name, reason",
+    [
+        ("mac_no_device", "'metal': Metal finds no GPU device"),
+        ("cuda_node_no_gpu", "'cuda_kernel': CuPy sees no usable GPU"),
+    ],
+)
+def test_list_skips_kernels_without_usable_device(machine, name, reason):
+    """A list moves past custom kernels that cannot run, and names why when
+    nothing in it can."""
+    machine(name)
+    assert _select("pli", optimization=["metal", "cuda_kernel", "numba"])[0] == (
+        "numba"
+    )
+    backend, _, messages = _select("pli", optimization=["metal", "cuda_kernel"])
+    assert backend == "numpy"
+    assert reason in messages[0]
+
+
+def test_list_probes_only_the_backends_it_reaches(machine, monkeypatch):
+    """A list that starts with a CPU backend runs no device probe."""
+    machine("cpu")
+    probed = []
+    monkeypatch.setattr(base, "METAL_AVAILABLE", True)
+    monkeypatch.setattr(base, "_probe_device", lambda b: probed.append(b))
+    _select("pli", optimization=["numba", "metal"])
+    assert probed == []
 
 
 # ---------------------------------------------------------------------------

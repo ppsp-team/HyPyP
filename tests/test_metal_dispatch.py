@@ -14,7 +14,7 @@ import textwrap
 import numpy as np
 import pytest
 
-from hypyp.sync.base import METAL_AVAILABLE
+from hypyp.sync.kernels import metal_device_problem
 from hypyp.sync.kernels._metal_dispatch import (
     UINT32_INDEX_LIMIT,
     check_completed,
@@ -22,7 +22,10 @@ from hypyp.sync.kernels._metal_dispatch import (
     require_buffer,
 )
 
-needs_metal = pytest.mark.skipif(not METAL_AVAILABLE, reason="Metal not available")
+needs_metal = pytest.mark.skipif(
+    metal_device_problem() is not None,
+    reason=f"Metal not available or no device: {metal_device_problem()}",
+)
 
 # Calls per kernel. Under PyObjC 12 without manual release, every call leaked
 # its buffers (about 0.4 MB at the shape below), so 50 calls leave a growth

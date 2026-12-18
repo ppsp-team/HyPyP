@@ -22,8 +22,21 @@ from hypyp.sync.base import (
     MPS_AVAILABLE,
     METAL_AVAILABLE,
 )
-from hypyp.sync.kernels import CUPY_AVAILABLE
+from hypyp.sync.kernels import cuda_device_problem, metal_device_problem
 from tests.accorr_reference import accorr_reference
+
+#: The custom kernels need a device, not only bindings that import (#304),
+#: so their tests skip where the device probe of hypyp.sync.kernels fails.
+CUDA_PROBLEM = cuda_device_problem()
+METAL_PROBLEM = metal_device_problem()
+needs_cuda = pytest.mark.skipif(
+    CUDA_PROBLEM is not None,
+    reason=f"CuPy not available or no usable GPU: {CUDA_PROBLEM}",
+)
+needs_metal = pytest.mark.skipif(
+    METAL_PROBLEM is not None,
+    reason=f"Metal not available or no device: {METAL_PROBLEM}",
+)
 
 
 #: Written by hand on purpose: the tests below must not derive their cases
@@ -283,7 +296,7 @@ class TestPLV:
                     result[e, f], result[e, f].T, rtol=1e-10, atol=1e-12
                 )
 
-    @pytest.mark.skipif(not CUPY_AVAILABLE, reason="CuPy not available")
+    @needs_cuda
     def test_plv_cuda_vs_numpy(self, complex_signal):
         """CUDA PLV should match numpy PLV exactly (both float64)."""
         from hypyp.sync.plv import PLV
@@ -400,7 +413,7 @@ class TestCCorr:
         else:
             np.testing.assert_allclose(result_torch, result_np, rtol=1e-9, atol=1e-10)
 
-    @pytest.mark.skipif(not CUPY_AVAILABLE, reason="CuPy not available")
+    @needs_cuda
     def test_ccorr_cuda_vs_numpy(self, complex_signal):
         """CUDA CCorr should match numpy CCorr exactly (both float64)."""
         from hypyp.sync.ccorr import CCorr
@@ -483,7 +496,7 @@ class TestCoh:
                     result[e, f], result[e, f].T, rtol=1e-10, atol=1e-12
                 )
 
-    @pytest.mark.skipif(not CUPY_AVAILABLE, reason="CuPy not available")
+    @needs_cuda
     def test_coh_cuda_vs_numpy(self, complex_signal):
         """CUDA Coh should match numpy Coh exactly (both float64)."""
         from hypyp.sync.coh import Coh
@@ -566,7 +579,7 @@ class TestImCoh:
                     result[e, f], result[e, f].T, rtol=1e-10, atol=1e-12
                 )
 
-    @pytest.mark.skipif(not CUPY_AVAILABLE, reason="CuPy not available")
+    @needs_cuda
     def test_imcoh_cuda_vs_numpy(self, complex_signal):
         """CUDA ImCoh should match numpy ImCoh exactly (both float64)."""
         from hypyp.sync.imaginary_coh import ImCoh
@@ -745,7 +758,7 @@ class TestPLI:
         assert result_torch.shape == result_np.shape
         assert not np.any(np.isnan(result_torch))
 
-    @pytest.mark.skipif(not METAL_AVAILABLE, reason="Metal not available")
+    @needs_metal
     def test_pli_metal_vs_numpy(self, complex_signal):
         """Metal PLI should match numpy PLI within float32 tolerance."""
         from hypyp.sync.pli import PLI
@@ -767,7 +780,7 @@ class TestPLI:
         # Float32 precision — sign() near zero can flip
         np.testing.assert_allclose(result_metal, result_np, rtol=1e-2, atol=1e-2)
 
-    @pytest.mark.skipif(not METAL_AVAILABLE, reason="Metal not available")
+    @needs_metal
     def test_pli_metal_large_channels(self):
         """Metal PLI should handle 128ch/subject (256 total)."""
         from hypyp.sync.pli import PLI
@@ -786,7 +799,7 @@ class TestPLI:
         assert not np.any(np.isnan(result))
         assert np.allclose(np.diagonal(result[0, 0]), 0)  # diagonal = 0
 
-    @pytest.mark.skipif(not CUPY_AVAILABLE, reason="CuPy not available")
+    @needs_cuda
     def test_pli_cuda_vs_numpy(self, complex_signal):
         """CUDA PLI should match numpy PLI exactly (both float64)."""
         from hypyp.sync.pli import PLI
@@ -965,7 +978,7 @@ class TestEnvCorr:
         else:
             np.testing.assert_allclose(result_torch, result_np, rtol=1e-9, atol=1e-10)
 
-    @pytest.mark.skipif(not CUPY_AVAILABLE, reason="CuPy not available")
+    @needs_cuda
     def test_envcorr_cuda_vs_numpy(self, complex_signal):
         """CUDA EnvCorr should match numpy EnvCorr exactly (both float64)."""
         from hypyp.sync.envelope_corr import EnvCorr
@@ -1048,7 +1061,7 @@ class TestPowCorr:
         else:
             np.testing.assert_allclose(result_torch, result_np, rtol=1e-9, atol=1e-10)
 
-    @pytest.mark.skipif(not CUPY_AVAILABLE, reason="CuPy not available")
+    @needs_cuda
     def test_powcorr_cuda_vs_numpy(self, complex_signal):
         """CUDA PowCorr should match numpy PowCorr exactly (both float64)."""
         from hypyp.sync.pow_corr import PowCorr
@@ -1062,7 +1075,7 @@ class TestPowCorr:
         )
         np.testing.assert_allclose(result_cuda, result_np, rtol=1e-9, atol=1e-10)
 
-    @pytest.mark.skipif(not METAL_AVAILABLE, reason="Metal not available")
+    @needs_metal
     def test_wpli_metal_vs_numpy(self, complex_signal):
         """Metal wPLI should match numpy wPLI within float32 tolerance."""
         from hypyp.sync.wpli import WPLI
@@ -1080,7 +1093,7 @@ class TestPowCorr:
         assert spy.call_count == 1
         np.testing.assert_allclose(result_metal, result_np, rtol=1e-2, atol=1e-2)
 
-    @pytest.mark.skipif(not CUPY_AVAILABLE, reason="CuPy not available")
+    @needs_cuda
     def test_wpli_cuda_vs_numpy(self, complex_signal):
         """CUDA wPLI should match numpy wPLI exactly (both float64)."""
         from hypyp.sync.wpli import WPLI
@@ -1100,7 +1113,7 @@ class TestAccorrKernels:
 
     TRANSPOSE_AXES = (0, 1, 3, 2)
 
-    @pytest.mark.skipif(not METAL_AVAILABLE, reason="Metal not available")
+    @needs_metal
     def test_accorr_metal_vs_numpy(self, complex_signal):
         """Metal ACCorr should match numpy within float32 tolerance."""
         from hypyp.sync.accorr import ACCorr
@@ -1118,7 +1131,7 @@ class TestAccorrKernels:
         assert spy.call_count == 1
         np.testing.assert_allclose(result_metal, result_np, rtol=1e-5, atol=1e-5)
 
-    @pytest.mark.skipif(not CUPY_AVAILABLE, reason="CuPy not available")
+    @needs_cuda
     def test_accorr_cuda_vs_numpy(self, complex_signal):
         """CUDA ACCorr should match numpy exactly (both float64)."""
         from hypyp.sync.accorr import ACCorr
@@ -1179,7 +1192,7 @@ class TestAutoDispatch:
             )
 
     @pytest.mark.skipif(not MPS_AVAILABLE, reason="MPS not available")
-    @pytest.mark.skipif(not METAL_AVAILABLE, reason="Metal not available")
+    @needs_metal
     def test_auto_sign_prefers_metal_on_mps(self):
         """PLI/wPLI/ACCorr should prefer Metal on Apple Silicon."""
         for metric_name in ["pli", "wpli", "accorr"]:
@@ -1214,6 +1227,8 @@ class TestAutoDispatch:
         with (
             patch("hypyp.sync.base.MPS_AVAILABLE", False),
             patch("hypyp.sync.base.CUDA_AVAILABLE", False),
+            patch("hypyp.sync.base.METAL_AVAILABLE", False),
+            patch("hypyp.sync.base.CUPY_AVAILABLE", False),
         ):
             with pytest.warns(UserWarning, match="No GPU available"):
                 m = get_metric("plv", optimization="auto")
@@ -1229,6 +1244,7 @@ class TestAutoDispatch:
             get_metric("accorr", optimization="auto", priority=["numba"])
 
 
+@pytest.mark.usefixtures("devices_follow_flags")
 class TestBackendCapability:
     """
     A requested backend must either run, or degrade with a warning.
@@ -1605,6 +1621,10 @@ class TestBackendCapability:
             patch("hypyp.sync.base.TORCH_AVAILABLE", False),
             patch("hypyp.sync.base.MPS_AVAILABLE", False),
             patch("hypyp.sync.base.CUDA_AVAILABLE", False),
+            # Without torch, 'auto' also finds a GPU through the kernels: hide
+            # them too, so that the CPU fallback is what is tested.
+            patch("hypyp.sync.base.METAL_AVAILABLE", False),
+            patch("hypyp.sync.base.CUPY_AVAILABLE", False),
         ):
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
@@ -1718,6 +1738,10 @@ class TestBackendCapability:
             patch("hypyp.sync.base.TORCH_AVAILABLE", False),
             patch("hypyp.sync.base.MPS_AVAILABLE", False),
             patch("hypyp.sync.base.CUDA_AVAILABLE", False),
+            # Without torch, 'auto' also finds a GPU through the kernels: hide
+            # them too, so that the CPU fallback is what is tested.
+            patch("hypyp.sync.base.METAL_AVAILABLE", False),
+            patch("hypyp.sync.base.CUPY_AVAILABLE", False),
         ):
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")

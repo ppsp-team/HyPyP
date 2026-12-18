@@ -226,9 +226,14 @@ so the table cannot be re-derived from it yet.
   with torch as fallback.
 
 If no GPU backend is available, `'auto'` falls back to numba, then numpy.
-The GPU is detected through torch: without torch, `'auto'` stays on the CPU
-even when the Metal or CuPy kernels are installed, and says so; request them
-with `optimization='metal'` or `optimization='cuda_kernel'`.
+The GPU is detected by torch when torch is installed, and otherwise by the
+Metal and CUDA kernels themselves: `'auto'` checks once per process, at its
+first use, that a Metal device exists or that CuPy sees a GPU on which a
+small kernel compiles and runs. torch is therefore not needed to reach the
+custom kernels. When the kernels are installed but cannot run (no GPU on the
+node, CUDA headers that CuPy cannot find without `CUDA_PATH`), `'auto'` stays
+on the CPU and its warning gives the reason; `optimization='metal'` or
+`optimization='cuda_kernel'` then warns and computes with numpy.
 
 ### Your own order: a list of backends
 

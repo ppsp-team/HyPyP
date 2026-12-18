@@ -6,6 +6,21 @@ import mne
 from hypyp import utils, analyses, datasets
 
 
+@pytest.fixture
+def devices_follow_flags(monkeypatch):
+    """Give every simulated machine the GPU its patched flags describe.
+
+    Selection tests patch ``METAL_AVAILABLE`` or ``CUPY_AVAILABLE`` of
+    ``hypyp.sync.base`` to simulate a machine. Since the device probe of
+    ``hypyp.sync.kernels`` also runs, a patched flag alone would meet the
+    real probe of the test machine; this fixture makes the probe report a
+    working device, so the flags describe the whole machine.
+    """
+    import hypyp.sync.base as base
+
+    monkeypatch.setattr(base, "_probe_device", lambda backend: None)
+
+
 @pytest.fixture(scope="module")
 def epochs():
     """

@@ -12,7 +12,7 @@ import textwrap
 
 import pytest
 
-from hypyp.sync.kernels import METAL_AVAILABLE
+from hypyp.sync.kernels import metal_device_problem
 
 N_THREADS = 6
 
@@ -50,7 +50,10 @@ CHILD = textwrap.dedent(
 )
 
 
-@pytest.mark.skipif(not METAL_AVAILABLE, reason="Metal not available")
+@pytest.mark.skipif(
+    metal_device_problem() is not None,
+    reason=f"Metal not available or no device: {metal_device_problem()}",
+)
 @pytest.mark.parametrize("metric", ["pli", "wpli", "accorr"])
 def test_metal_first_call_from_threads(metric):
     """Six threads make the first Metal call of a fresh process at the same time."""

@@ -23,7 +23,7 @@ from hypyp.analyses import compute_sync, pair_connectivity
 from hypyp.sync import get_metric
 from hypyp.sync.base import NUMBA_AVAILABLE, TORCH_AVAILABLE
 from hypyp.sync.imaginary_coh import ImCoh
-from hypyp.sync.kernels import CUPY_AVAILABLE
+from hypyp.sync.kernels import cuda_device_problem
 
 TRANSPOSE_AXES = (0, 1, 3, 2)
 #: torch on MPS computes in float32
@@ -160,7 +160,10 @@ def test_torch_matches_numpy(random_signal, signed):
         np.testing.assert_allclose(out, -out.swapaxes(-1, -2), rtol=0, atol=tol)
 
 
-@pytest.mark.skipif(not CUPY_AVAILABLE, reason="CuPy not available")
+@pytest.mark.skipif(
+    cuda_device_problem() is not None,
+    reason=f"CuPy not available or no usable GPU: {cuda_device_problem()}",
+)
 @pytest.mark.parametrize("signed", [False, True])
 def test_cuda_matches_numpy(random_signal, signed):
     _, ref = _compute(random_signal, signed=signed)
