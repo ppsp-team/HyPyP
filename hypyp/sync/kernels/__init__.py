@@ -16,6 +16,21 @@ import warnings
 try:
     import Metal as _Metal
 
+    # PyObjC resolves the names of a framework module lazily, on first
+    # attribute access, and that first lookup is not thread-safe: when the
+    # first Metal call of a process happens in several threads at once, some
+    # of them get KeyError('MTLCreateSystemDefaultDevice'). Resolving every
+    # name the kernels use here, under the import lock, removes the race.
+    for _name in (
+        "MTLCreateSystemDefaultDevice",
+        "MTLCompileOptions",
+        "MTLResourceStorageModeShared",
+        "MTLCommandBufferStatusCompleted",
+        "MTLSize",
+    ):
+        getattr(_Metal, _name)
+    del _name
+
     METAL_AVAILABLE = True
 except Exception as exc:
     METAL_AVAILABLE = False
