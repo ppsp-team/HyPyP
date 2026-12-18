@@ -11,9 +11,12 @@ replaces, special values included, and so must the ACCorr result.
 import numpy as np
 import pytest
 
-from hypyp.sync.base import METAL_AVAILABLE
+from hypyp.sync.kernels import metal_device_problem
 
-pytestmark = pytest.mark.skipif(not METAL_AVAILABLE, reason="Metal not available")
+pytestmark = pytest.mark.skipif(
+    metal_device_problem() is not None,
+    reason=f"Metal not available or no device: {metal_device_problem()}",
+)
 
 
 def _awkward_complex(shape, rng):

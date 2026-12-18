@@ -423,8 +423,9 @@ def pair_connectivity(
         - 'auto': best GPU backend for this metric and platform, from the
           ``AUTO_PRIORITY`` table of ``hypyp.sync.base``; falls back to numba,
           then numpy, with a warning when no GPU backend can be used. The GPU
-          is detected through torch, so without torch 'auto' stays on the CPU
-          even when the Metal or CuPy kernels are installed
+          is detected through torch when it is installed, and otherwise
+          through the Metal and CUDA kernels, which check that a device can
+          run them
         - 'numba': numba JIT compilation (falls back to numpy if unavailable)
         - 'torch': PyTorch on the GPU it finds (Apple MPS, then CUDA), on the
           CPU with a warning when it finds none, and numpy with a warning when
@@ -557,8 +558,9 @@ def compute_sync(
         - 'auto': best GPU backend for this metric and platform, from the
           ``AUTO_PRIORITY`` table of ``hypyp.sync.base``; falls back to numba,
           then numpy, with a warning when no GPU backend can be used. The GPU
-          is detected through torch, so without torch 'auto' stays on the CPU
-          even when the Metal or CuPy kernels are installed
+          is detected through torch when it is installed, and otherwise
+          through the Metal and CUDA kernels, which check that a device can
+          run them
         - 'numba': numba JIT compilation (falls back to numpy if unavailable)
         - 'torch': PyTorch on the GPU it finds (Apple MPS, then CUDA), on the
           CPU with a warning when it finds none, and numpy with a warning when

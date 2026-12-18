@@ -202,6 +202,40 @@ NUMBA_KERNEL_LOCK = _NumbaKernelLock()
 
 # Custom kernel backends
 from .kernels import METAL_AVAILABLE, CUPY_AVAILABLE
+from . import kernels as _kernels
+
+
+def _probe_device(backend: str):
+    """Run the device probe of a custom-kernel backend (cached per process)."""
+    if backend == "metal":
+        return _kernels.metal_device_problem()
+    return _kernels.cuda_device_problem()
+
+
+def _device_problem(backend: str):
+    """
+    Say why a custom-kernel backend cannot run here, or ``None`` if it can.
+
+    ``METAL_AVAILABLE`` and ``CUPY_AVAILABLE`` only say that the bindings
+    import. This adds the device probe of ``hypyp.sync.kernels``: a GPU must
+    exist and, for CUDA, a kernel must compile and run. The probe runs at
+    the first call that needs it, not at import.
+
+    Parameters
+    ----------
+    backend : {'metal', 'cuda_kernel'}
+        Custom-kernel backend name.
+
+    Returns
+    -------
+    str or None
+        A short reason the backend cannot run, or ``None``.
+    """
+    if backend == "metal" and not METAL_AVAILABLE:
+        return "PyObjC Metal is not available"
+    if backend == "cuda_kernel" and not CUPY_AVAILABLE:
+        return "CuPy is not available"
+    return _probe_device(backend)
 
 
 # ---------------------------------------------------------------------------
@@ -710,9 +744,10 @@ class BaseMetric(ABC):
         Select the first backend of ``names`` that can run, in list order.
 
         A backend can run when the metric implements it and the machine has
-        what it needs: numba for ``'numba'``, PyObjC Metal for ``'metal'``,
-        CuPy for ``'cuda_kernel'``, and for ``'torch'`` a torch that sees a
-        GPU (MPS or CUDA). A torch without a GPU is skipped, because a list
+        what it needs: numba for ``'numba'``, PyObjC Metal and a Metal device
+        for ``'metal'``, CuPy and a GPU on which a kernel compiles and runs
+        for ``'cuda_kernel'`` (see ``hypyp.sync.kernels``), and for
+        ``'torch'`` a torch that sees a GPU (MPS or CUDA). A torch without a GPU is skipped, because a list
         of preferences names torch for its GPU; ``optimization='torch'``
         alone still runs torch on the CPU. ``'numpy'`` can always run.
 
@@ -738,23 +773,29 @@ class BaseMetric(ABC):
             torch_reason = "torch is not installed"
         else:
             torch_reason = "torch sees no GPU"
-        machine_ready = {
-            "numpy": (True, ""),
-            "numba": (NUMBA_AVAILABLE, "numba is not installed"),
-            "torch": (
-                TORCH_AVAILABLE and (MPS_AVAILABLE or CUDA_AVAILABLE),
-                torch_reason,
-            ),
-            "metal": (METAL_AVAILABLE, "PyObjC Metal is not available"),
-            "cuda_kernel": (CUPY_AVAILABLE, "CuPy is not available"),
-        }
+
+        def machine_ready(name):
+            # Evaluated only for the names actually reached, so a device
+            # probe runs only when its backend is next in the list.
+            if name == "numba":
+                return NUMBA_AVAILABLE, "numba is not installed"
+            if name == "torch":
+                return (
+                    TORCH_AVAILABLE and (MPS_AVAILABLE or CUDA_AVAILABLE),
+                    torch_reason,
+                )
+            if name in ("metal", "cuda_kernel"):
+                problem = _device_problem(name)
+                return problem is None, problem
+            return True, ""
+
         reasons = []
         for name in names:
             if not cls.supports(name):
                 label = cls._BACKEND_LABELS.get(name, name)
                 reasons.append(f"{name!r}: {cls.name!r} has no {label} implementation")
                 continue
-            ready, why = machine_ready[name]
+            ready, why = machine_ready(name)
             if not ready:
                 reasons.append(f"{name!r}: {why}")
                 continue
@@ -793,9 +834,11 @@ class BaseMetric(ABC):
               ``_resolve_torch`` for device priority). Falls back to numpy
               with a UserWarning if torch is not installed.
             - ``'metal'``: Apple Metal compute shaders. Falls back to numpy
-              with a UserWarning if PyObjC Metal is not available.
+              with a UserWarning if PyObjC Metal is not available or finds
+              no GPU device.
             - ``'cuda_kernel'``: Custom CUDA kernels via CuPy. Falls back
-              to numpy with a UserWarning if CuPy is not available.
+              to numpy with a UserWarning if CuPy is not available, sees no
+              GPU, or cannot compile a kernel (missing CUDA headers).
             - a list (or tuple) of these backend names, such as
               ``['metal', 'numba']``: the first backend of the list that can
               run is used, CPU backends included, and numpy with a warning
@@ -886,23 +929,32 @@ class BaseMetric(ABC):
             )
             return "numpy", "cpu"
 
-        if optimization == "metal":
-            if METAL_AVAILABLE:
-                return "metal", "mps"
+        if optimization in ("metal", "cuda_kernel"):
+            if optimization == "metal" and not METAL_AVAILABLE:
+                warnings.warn(
+                    "PyObjC Metal not available, falling back to numpy. "
+                    "Install with: pip install pyobjc-framework-Metal",
+                    UserWarning,
+                    stacklevel=3,
+                )
+                return "numpy", "cpu"
+            if optimization == "cuda_kernel" and not CUPY_AVAILABLE:
+                warnings.warn(
+                    "CuPy not available, falling back to numpy. "
+                    "Install with: pip install cupy-cuda12x",
+                    UserWarning,
+                    stacklevel=3,
+                )
+                return "numpy", "cpu"
+            # The bindings import, but that does not prove a usable GPU:
+            # without this probe, a machine with no device (a cluster CPU
+            # node, a virtual machine) failed at the first computation.
+            problem = _device_problem(optimization)
+            if problem is None:
+                return optimization, cls._BACKEND_DEVICES[optimization]
             warnings.warn(
-                "PyObjC Metal not available, falling back to numpy. "
-                "Install with: pip install pyobjc-framework-Metal",
-                UserWarning,
-                stacklevel=3,
-            )
-            return "numpy", "cpu"
-
-        if optimization == "cuda_kernel":
-            if CUPY_AVAILABLE:
-                return "cuda_kernel", "cuda"
-            warnings.warn(
-                "CuPy not available, falling back to numpy. "
-                "Install with: pip install cupy-cuda12x",
+                f"optimization={optimization!r} cannot run here: {problem}. "
+                f"Falling back to numpy.",
                 UserWarning,
                 stacklevel=3,
             )
@@ -935,11 +987,16 @@ class BaseMetric(ABC):
 
         Notes
         -----
-        Platform detection: MPS → 'mps', CUDA → 'cuda', else 'cpu'. Both
-        flags come from torch, so without torch the platform is 'cpu' even
-        when the Metal or CuPy kernels are installed; the warning then says
-        so and names the explicit option to use.
-        On CPU-only machines, warns and falls back to numba → numpy.
+        Platform detection, in order: torch sees MPS → 'mps'; torch sees
+        CUDA → 'cuda'; a Metal device exists → 'mps'; CuPy sees a GPU on
+        which a kernel compiles and runs → 'cuda'; else 'cpu'. torch is
+        therefore not needed to reach the Metal or CUDA kernels. The device
+        probes of ``hypyp.sync.kernels`` run once per process, here and not
+        at import. On the platform found, torch counts only when it sees
+        that platform's GPU, so 'auto' never selects torch on the CPU.
+        On CPU-only machines, warns and falls back to numba → numpy; the
+        warning gives the reason when Metal or CuPy is installed but cannot
+        run.
 
         To choose the order yourself, pass a list of backend names as
         ``optimization`` instead (see ``_resolve_list``).
@@ -948,49 +1005,55 @@ class BaseMetric(ABC):
             platform = "mps"
         elif CUDA_AVAILABLE:
             platform = "cuda"
+        elif _device_problem("metal") is None:
+            platform = "mps"
+        elif _device_problem("cuda_kernel") is None:
+            platform = "cuda"
         else:
             backend, device = cls._cpu_fallback()
-            installed = [
-                label
-                for label, flag in (
-                    ("Metal (optimization='metal')", METAL_AVAILABLE),
-                    ("CUDA kernels (optimization='cuda_kernel')", CUPY_AVAILABLE),
+            # A GPU library that is installed but cannot run is named with
+            # its reason: a bare "No GPU available" would hide, for
+            # instance, CUDA headers that CuPy cannot find.
+            problems = [
+                f"{label}: {_device_problem(name)}"
+                for name, label, installed in (
+                    ("metal", "Metal", METAL_AVAILABLE),
+                    ("cuda_kernel", "CUDA kernels", CUPY_AVAILABLE),
                 )
-                if flag
+                if installed
             ]
-            if not TORCH_AVAILABLE and installed:
-                # "No GPU available" would be false here: the GPU is only
-                # invisible because the platform is detected through torch.
-                warnings.warn(
-                    f"torch is not installed, and optimization='auto' detects "
-                    f"the GPU through torch, so it cannot select "
-                    f"{' or '.join(installed)}, which is installed. Request "
-                    f"it explicitly, or install torch. Falling back to CPU "
-                    f"({backend}).",
-                    UserWarning,
-                    stacklevel=4,
-                )
+            if problems:
+                found = f"No usable GPU found ({'; '.join(problems)})."
             else:
-                warnings.warn(
-                    "No GPU available. optimization='auto' selects the best GPU "
-                    "backend. Use optimization='numba' for CPU parallelism or "
-                    f"optimization=None for numpy. Falling back to CPU "
-                    f"({backend}).",
-                    UserWarning,
-                    stacklevel=4,
-                )
+                found = "No GPU available."
+            warnings.warn(
+                f"{found} optimization='auto' selects the best GPU backend. "
+                f"Use optimization='numba' for CPU parallelism or "
+                f"optimization=None for numpy. Falling back to CPU ({backend}).",
+                UserWarning,
+                stacklevel=4,
+            )
             return backend, device
 
         priority = AUTO_PRIORITY.get(cls.name, {}).get(platform, [])
+        torch_on_platform = TORCH_AVAILABLE and (
+            MPS_AVAILABLE if platform == "mps" else CUDA_AVAILABLE
+        )
+
+        def can_run(backend):
+            # The device probes are cached, so asking again costs nothing.
+            if backend == "torch":
+                return torch_on_platform
+            if backend in ("metal", "cuda_kernel"):
+                return _device_problem(backend) is None
+            return False
 
         # Backends of the priority list this metric has no implementation for,
         # remembered so the fallback warning can give the real reason.
         unimplemented = []
-        available = {
-            "torch": TORCH_AVAILABLE,
-            "metal": METAL_AVAILABLE,
-            "cuda_kernel": CUPY_AVAILABLE,
-        }
+        # Backends the metric implements but this machine cannot run, with
+        # the reason, for the same warning.
+        cannot_run = []
         for backend in priority:
             if not cls.supports(backend):
                 label = cls._BACKEND_LABELS.get(backend)
@@ -1002,7 +1065,7 @@ class BaseMetric(ABC):
                 # next backend of the list instead is left to 0.7.0.
                 # (A metric without a numpy implementation could not exist
                 # in those versions, so for it the search simply goes on.)
-                if label and available.get(backend) and cls._implements("numpy"):
+                if label and can_run(backend) and cls._implements("numpy"):
                     warnings.warn(
                         f"{cls.name!r} has no {label} implementation: computing "
                         f"with numpy, as earlier versions did silently. The "
@@ -1015,12 +1078,19 @@ class BaseMetric(ABC):
                 if label:
                     unimplemented.append(label)
                 continue
-            if backend == "torch" and TORCH_AVAILABLE:
-                return cls._resolve_torch()
-            if backend == "metal" and METAL_AVAILABLE:
-                return "metal", "mps"
-            if backend == "cuda_kernel" and CUPY_AVAILABLE:
-                return "cuda_kernel", "cuda"
+            if can_run(backend):
+                if backend == "torch":
+                    return cls._resolve_torch()
+                return backend, cls._BACKEND_DEVICES[backend]
+            if backend == "torch":
+                why = (
+                    "torch is not installed"
+                    if not TORCH_AVAILABLE
+                    else f"torch does not see the {platform} GPU"
+                )
+            else:
+                why = _device_problem(backend)
+            cannot_run.append(f"{backend!r}: {why}")
 
         # No GPU backend from priority list available — fall back. When a
         # backend was skipped for lack of an implementation, say so: "no GPU
@@ -1036,6 +1106,8 @@ class BaseMetric(ABC):
             reason = (
                 f"No GPU backend available for {cls.name!r} on platform '{platform}'."
             )
+        if cannot_run:
+            reason = f"{reason[:-1]} ({'; '.join(cannot_run)})."
         warnings.warn(
             f"{reason} Falling back to CPU ({backend}).",
             UserWarning,

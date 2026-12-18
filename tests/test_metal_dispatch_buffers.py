@@ -10,10 +10,13 @@ pair-index tests need no GPU; the buffer tests need Metal.
 import numpy as np
 import pytest
 
-from hypyp.sync.base import METAL_AVAILABLE
+from hypyp.sync.kernels import metal_device_problem
 from hypyp.sync.kernels import _metal_dispatch
 
-needs_metal = pytest.mark.skipif(not METAL_AVAILABLE, reason="Metal not available")
+needs_metal = pytest.mark.skipif(
+    metal_device_problem() is not None,
+    reason=f"Metal not available or no device: {metal_device_problem()}",
+)
 
 
 def _loop_pairs(n_ch):
