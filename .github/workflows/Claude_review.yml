@@ -50,6 +50,10 @@ jobs:
           anthropic_organization_id: 961a28a1-1831-80c4-8000-04629bfbbc4a
           anthropic_service_account_id: svac_015keGPWYjEYKQCWCAybijv2
           anthropic_workspace_id: wrkspc_011PDehDCfAhYFvdEdtvuo87
+          # Temporary: the action hides Claude's output by default, which also
+          # hides why the first call fails on pull requests. Remove once the
+          # cause is known.
+          show_full_output: true
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.pull_request.number }}
