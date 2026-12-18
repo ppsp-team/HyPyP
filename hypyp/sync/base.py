@@ -31,8 +31,9 @@ externalised to a YAML file) for three reasons:
    on Mac M4 Max (131 rows) and Narval A100 (111 rows) and need
    re-derivation if the kernels change. Putting them in YAML would
    wrongly suggest they are configuration knobs.
-2. The per-call ``priority=`` kwarg on ``get_metric`` already provides
-   the override path users actually need.
+2. A caller who wants another order passes a list of backend names as
+   ``optimization`` (``optimization=['metal', 'torch']``), which is the
+   override path users actually need.
 3. The table is short (9 entries) and sits next to its rationale
    comment block; a YAML file would split the explanation from the
    data.
@@ -211,8 +212,9 @@ from .kernels import METAL_AVAILABLE, CUPY_AVAILABLE
 # 'auto' selects the best GPU backend only. Users choose CPU strategies
 # explicitly: optimization=None (numpy) or optimization='numba'.
 #
-# The priority can be overridden per-call via the `priority` parameter:
-#   get_metric('plv', optimization='auto', priority=['metal', 'torch'])
+# A caller who wants another order passes a list of backend names instead
+# of 'auto':
+#   get_metric('plv', optimization=['metal', 'torch'])
 #
 # Rationale:
 #   MPS — einsum metrics: torch wins (batched matrix ops via Apple MPS).
@@ -426,13 +428,19 @@ class BaseMetric(ABC):
 
     Parameters
     ----------
-    optimization : str, optional
+    optimization : str, list of str or None, optional
         Optimization strategy for computation. Options:
-        - None: standard numpy (default)
+        - None or 'numpy': standard numpy (default)
         - 'auto': best backend for this metric and platform (see
           ``_resolve_auto`` and ``AUTO_PRIORITY``)
         - 'numba': numba JIT compilation (falls back to numpy if unavailable)
         - 'torch': PyTorch with auto-detected GPU (falls back gracefully)
+        - 'metal': Apple Metal kernels (falls back to numpy if unavailable)
+        - 'cuda_kernel': CUDA kernels through CuPy (falls back to numpy if
+          unavailable)
+        - a list of these backend names, such as ``['metal', 'numba']``:
+          the first backend that can run is used, numpy with a warning when
+          none can (see ``_resolve_list``)
 
     Attributes
     ----------
@@ -479,12 +487,9 @@ class BaseMetric(ABC):
         "cuda_kernel": "CUDA",
     }
 
-    def __init__(
-        self, optimization: Optional[str] = None, priority: Optional[list] = None
-    ):
+    def __init__(self, optimization=None):
         self.optimization = optimization
-        self._priority = priority
-        self._backend, self._device = self._resolve_optimization(optimization, priority)
+        self._backend, self._device = self._resolve_optimization(optimization)
 
     @classmethod
     def supports(cls, backend: str) -> bool:
@@ -636,10 +641,133 @@ class BaseMetric(ABC):
             return "numba", "cpu"
         return "numpy", "cpu"
 
+    #: Device each backend runs on when it is selected from a list; torch
+    #: is resolved by ``_resolve_torch``.
+    _BACKEND_DEVICES = {
+        "numpy": "cpu",
+        "numba": "cpu",
+        "metal": "mps",
+        "cuda_kernel": "cuda",
+    }
+
     @classmethod
-    def _resolve_optimization(
-        cls, optimization: Optional[str] = None, priority: Optional[list] = None
-    ) -> tuple:
+    def _check_backend_list(cls, names) -> list:
+        """
+        Validate a list of backend names given as ``optimization``.
+
+        Parameters
+        ----------
+        names : list or tuple of str
+            Backend names in order of preference, each one of ``'numpy'``,
+            ``'numba'``, ``'torch'``, ``'metal'``, ``'cuda_kernel'``.
+
+        Returns
+        -------
+        list of str
+            The names in their given order.
+
+        Raises
+        ------
+        TypeError
+            If an item is not a string.
+        ValueError
+            If the list is empty, or if a name is not the name of a backend.
+            Names are case-sensitive, and ``'auto'`` cannot be listed.
+
+        Examples
+        --------
+        >>> from hypyp.sync import PLI
+        >>> PLI._check_backend_list(('metal', 'numba'))
+        ['metal', 'numba']
+        """
+        names = list(names)
+        valid = list(cls._BACKEND_METHODS)
+        if not names:
+            raise ValueError(
+                f"optimization is an empty list: give at least one backend "
+                f"name among {valid!r}."
+            )
+        not_strings = [name for name in names if not isinstance(name, str)]
+        if not_strings:
+            raise TypeError(
+                f"A list given as optimization must hold backend names as "
+                f"strings; got {not_strings!r}."
+            )
+        unknown = [name for name in names if name not in valid]
+        if unknown:
+            raise ValueError(
+                f"Unknown backend name(s) in optimization: {unknown!r}. "
+                f"Valid names: {valid!r}."
+            )
+        return names
+
+    @classmethod
+    def _resolve_list(cls, names: list) -> tuple:
+        """
+        Select the first backend of ``names`` that can run, in list order.
+
+        A backend can run when the metric implements it and the machine has
+        what it needs: numba for ``'numba'``, PyObjC Metal for ``'metal'``,
+        CuPy for ``'cuda_kernel'``, and for ``'torch'`` a torch that sees a
+        GPU (MPS or CUDA). A torch without a GPU is skipped, because a list
+        of preferences names torch for its GPU; ``optimization='torch'``
+        alone still runs torch on the CPU. ``'numpy'`` can always run.
+
+        Backends that cannot run are skipped without a warning, so that one
+        list serves every machine: ``['metal', 'cuda_kernel', 'numba']``
+        selects Metal on a Mac, the CUDA kernels on an NVIDIA machine and
+        numba elsewhere. When no backend of the list can run, the computation
+        uses numpy and a warning gives the reason for each backend.
+
+        Parameters
+        ----------
+        names : list of str
+            Validated backend names (see ``_check_backend_list``).
+
+        Returns
+        -------
+        backend : str
+            Selected backend name.
+        device : str
+            Associated device (``'cpu'``, ``'mps'`` or ``'cuda'``).
+        """
+        if not TORCH_AVAILABLE:
+            torch_reason = "torch is not installed"
+        else:
+            torch_reason = "torch sees no GPU"
+        machine_ready = {
+            "numpy": (True, ""),
+            "numba": (NUMBA_AVAILABLE, "numba is not installed"),
+            "torch": (
+                TORCH_AVAILABLE and (MPS_AVAILABLE or CUDA_AVAILABLE),
+                torch_reason,
+            ),
+            "metal": (METAL_AVAILABLE, "PyObjC Metal is not available"),
+            "cuda_kernel": (CUPY_AVAILABLE, "CuPy is not available"),
+        }
+        reasons = []
+        for name in names:
+            if not cls.supports(name):
+                label = cls._BACKEND_LABELS.get(name, name)
+                reasons.append(f"{name!r}: {cls.name!r} has no {label} implementation")
+                continue
+            ready, why = machine_ready[name]
+            if not ready:
+                reasons.append(f"{name!r}: {why}")
+                continue
+            if name == "torch":
+                return cls._resolve_torch()
+            return name, cls._BACKEND_DEVICES[name]
+        warnings.warn(
+            f"No backend of optimization={names!r} can run for {cls.name!r} "
+            f"({'; '.join(reasons)}). Falling back to numpy.",
+            UserWarning,
+            stacklevel=4,
+        )
+        return "numpy", "cpu"
+
+    @classmethod
+    def _resolve_optimization(cls, optimization=None) -> tuple:
         """
         Resolves an optimization value to (backend, device).
 
@@ -648,10 +776,11 @@ class BaseMetric(ABC):
 
         Parameters
         ----------
-        optimization : str or None
+        optimization : str, list of str or None
             Requested optimization strategy:
 
-            - ``None``: standard numpy, no acceleration (default).
+            - ``None`` or ``'numpy'``: standard numpy, no acceleration
+              (default).
             - ``'auto'``: best available backend, selected per-metric from
               the ``AUTO_PRIORITY`` table (compiled from benchmarks).
               See ``_resolve_auto`` for details.
@@ -664,10 +793,10 @@ class BaseMetric(ABC):
               with a UserWarning if PyObjC Metal is not available.
             - ``'cuda_kernel'``: Custom CUDA kernels via CuPy. Falls back
               to numpy with a UserWarning if CuPy is not available.
-        priority : list of str, optional
-            Custom backend priority list for ``'auto'`` mode. Overrides
-            the default ``AUTO_PRIORITY`` table for this call.
-            Example: ``['metal', 'torch', 'numba']``.
+            - a list (or tuple) of these backend names, such as
+              ``['metal', 'numba']``: the first backend of the list that can
+              run is used, CPU backends included, and numpy with a warning
+              when none can. See ``_resolve_list``.
 
         Returns
         -------
@@ -677,6 +806,14 @@ class BaseMetric(ABC):
         device : str
             One of ``'cpu'``, ``'mps'``, ``'cuda'``.
 
+        Raises
+        ------
+        TypeError
+            If a list holds something that is not a string.
+        ValueError
+            If ``optimization`` is unknown, or is a list that is empty or
+            holds a name that is not a backend.
+
         Notes
         -----
         Fallback cascade for ``'auto'`` (per-metric, per-platform):
@@ -684,23 +821,30 @@ class BaseMetric(ABC):
             first available backend the metric implements. An available
             backend the metric does not implement ends the search in numpy
             with a warning, unless the metric has no numpy implementation,
-            in which case the search goes on. Falls back to numba → numpy if no GPU backend
-            is available.
+            in which case the search goes on. Falls back to numba → numpy if
+            no GPU backend is available.
 
         Fallback cascade for explicit backends when unavailable:
             requested backend → numpy (with UserWarning)
         """
-        if optimization is None:
-            return "numpy", "cpu"
+        if isinstance(optimization, (list, tuple)):
+            return cls._resolve_list(cls._check_backend_list(optimization))
 
         if optimization == "auto":
-            return cls._resolve_auto(priority)
+            return cls._resolve_auto()
 
-        if optimization not in ("numba", "torch", "metal", "cuda_kernel"):
+        if optimization is not None and (
+            not isinstance(optimization, str)
+            or optimization not in cls._BACKEND_METHODS
+        ):
             raise ValueError(
-                f"Unknown optimization '{optimization}'. "
-                f"Options: None, 'auto', 'numba', 'torch', 'metal', 'cuda_kernel'"
+                f"Unknown optimization {optimization!r}. Options: None, 'auto', "
+                f"'numpy', 'numba', 'torch', 'metal', 'cuda_kernel', or a list "
+                f"of these backend names such as ['metal', 'numba']."
             )
+
+        if optimization is None or optimization == "numpy":
+            return "numpy", "cpu"
 
         # Capability before availability: a backend the machine can run is
         # still useless if this metric has no implementation for it. Without
@@ -762,29 +906,22 @@ class BaseMetric(ABC):
             return "numpy", "cpu"
 
         # Unreachable: the membership test above already rejected any other
-        # value. Kept as a guard in case a backend is added to that tuple
-        # without a matching branch here.
-        raise ValueError(
-            f"Unknown optimization '{optimization}'. "
-            f"Options: None, 'auto', 'numba', 'torch', 'metal', 'cuda_kernel'"
-        )
+        # value. Kept as a guard in case a backend is added to
+        # _BACKEND_METHODS without a matching branch here.
+        raise ValueError(f"Unknown optimization {optimization!r}.")
 
     @classmethod
-    def _resolve_auto(cls, priority: Optional[list] = None) -> tuple:
+    def _resolve_auto(cls) -> tuple:
         """
         Benchmark-driven backend selection, per metric and platform.
 
         Uses the ``AUTO_PRIORITY`` table compiled from Mac M4 Max and
-        Narval A100 benchmarks. Iterates the priority list and returns
-        the first available backend the metric implements. An available
+        Narval A100 benchmarks. Iterates the list of the metric for the
+        platform and returns the first available backend the metric
+        implements. An available
         backend the metric does not implement ends the search in numpy with
         a warning, unless the metric has no numpy implementation (see the
         comment in the loop).
-
-        Parameters
-        ----------
-        priority : list of str, optional
-            Custom priority list overriding ``AUTO_PRIORITY`` for this call.
 
         Returns
         -------
@@ -795,26 +932,53 @@ class BaseMetric(ABC):
 
         Notes
         -----
-        Platform detection: MPS → 'mps', CUDA → 'cuda', else 'cpu'.
+        Platform detection: MPS → 'mps', CUDA → 'cuda', else 'cpu'. Both
+        flags come from torch, so without torch the platform is 'cpu' even
+        when the Metal or CuPy kernels are installed; the warning then says
+        so and names the explicit option to use.
         On CPU-only machines, warns and falls back to numba → numpy.
+
+        To choose the order yourself, pass a list of backend names as
+        ``optimization`` instead (see ``_resolve_list``).
         """
         if MPS_AVAILABLE:
             platform = "mps"
         elif CUDA_AVAILABLE:
             platform = "cuda"
         else:
-            # No GPU — warn and fall back to CPU
-            warnings.warn(
-                "No GPU available. optimization='auto' selects the best GPU "
-                "backend. Use optimization='numba' for CPU parallelism or "
-                "optimization=None for numpy.",
-                UserWarning,
-                stacklevel=4,
-            )
-            return cls._cpu_fallback()
+            backend, device = cls._cpu_fallback()
+            installed = [
+                label
+                for label, flag in (
+                    ("Metal (optimization='metal')", METAL_AVAILABLE),
+                    ("CUDA kernels (optimization='cuda_kernel')", CUPY_AVAILABLE),
+                )
+                if flag
+            ]
+            if not TORCH_AVAILABLE and installed:
+                # "No GPU available" would be false here: the GPU is only
+                # invisible because the platform is detected through torch.
+                warnings.warn(
+                    f"torch is not installed, and optimization='auto' detects "
+                    f"the GPU through torch, so it cannot select "
+                    f"{' or '.join(installed)}, which is installed. Request "
+                    f"it explicitly, or install torch. Falling back to CPU "
+                    f"({backend}).",
+                    UserWarning,
+                    stacklevel=4,
+                )
+            else:
+                warnings.warn(
+                    "No GPU available. optimization='auto' selects the best GPU "
+                    "backend. Use optimization='numba' for CPU parallelism or "
+                    f"optimization=None for numpy. Falling back to CPU "
+                    f"({backend}).",
+                    UserWarning,
+                    stacklevel=4,
+                )
+            return backend, device
 
-        if priority is None:
-            priority = AUTO_PRIORITY.get(cls.name, {}).get(platform, [])
+        priority = AUTO_PRIORITY.get(cls.name, {}).get(platform, [])
 
         # Backends of the priority list this metric has no implementation for,
         # remembered so the fallback warning can give the real reason.
@@ -839,8 +1003,8 @@ class BaseMetric(ABC):
                     warnings.warn(
                         f"{cls.name!r} has no {label} implementation: computing "
                         f"with numpy, as earlier versions did silently. The "
-                        f"backends that follow in the priority list are not "
-                        f"tried.",
+                        f"backends that follow in its AUTO_PRIORITY list are "
+                        f"not tried.",
                         UserWarning,
                         stacklevel=4,
                     )
@@ -858,22 +1022,23 @@ class BaseMetric(ABC):
         # No GPU backend from priority list available — fall back. When a
         # backend was skipped for lack of an implementation, say so: "no GPU
         # backend available" would be false on a machine that has one.
+        backend, device = cls._cpu_fallback()
         if unimplemented:
             reason = (
                 f"{cls.name!r} has no {' or '.join(unimplemented)} "
-                f"implementation, and no GPU backend of the priority list "
-                f"is available on platform '{platform}'."
+                f"implementation, and no GPU backend of its AUTO_PRIORITY "
+                f"list is available on platform '{platform}'."
             )
         else:
             reason = (
                 f"No GPU backend available for {cls.name!r} on platform '{platform}'."
             )
         warnings.warn(
-            f"{reason} Falling back to CPU.",
+            f"{reason} Falling back to CPU ({backend}).",
             UserWarning,
             stacklevel=4,
         )
-        return cls._cpu_fallback()
+        return backend, device
 
     @staticmethod
     def _resolve_torch() -> tuple:

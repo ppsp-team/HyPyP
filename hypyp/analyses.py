@@ -374,6 +374,7 @@ def pair_connectivity(
     frequencies: Union[dict, list],
     mode: str,
     epochs_average: bool = True,
+    optimization: Optional[Union[str, list]] = None,
 ) -> np.ndarray:
     """
     Computes frequency-domain connectivity measures between two participants.
@@ -411,6 +412,23 @@ def pair_connectivity(
     epochs_average : bool, optional
         If True, connectivity values are averaged across epochs (default)
         If False, epoch-by-epoch connectivity is preserved
+
+    optimization : str, optional
+        Backend of the connectivity step, passed to ``compute_sync``; the
+        filtering step always runs in numpy. May require extra dependencies.
+        Options:
+        - None or 'numpy': standard numpy implementation (default)
+        - 'auto': best GPU backend for this metric and platform, from the
+          ``AUTO_PRIORITY`` table of ``hypyp.sync.base``; falls back to numba,
+          then numpy, when no GPU backend can be used
+        - 'numba': numba JIT compilation (falls back to numpy if unavailable)
+        - 'torch': PyTorch with auto-detected GPU (falls back gracefully)
+        - 'metal': Apple Metal kernels (PLI, wPLI and ACCorr only)
+        - 'cuda_kernel': CUDA kernels through CuPy
+        - a list of these backend names, such as ``['metal', 'numba']``:
+          the first backend that can run on the machine is used, CPU
+          backends included, and numpy with a warning when none can
+        See ``hypyp.sync.base.BaseMetric`` for the fallback rules.
 
     Returns
     -------
@@ -466,7 +484,12 @@ def pair_connectivity(
         raise TypeError("Please use a list or a dictionary to specify frequencies.")
 
     # compute connectivity values
-    result = compute_sync(values, mode, epochs_average)
+    result = compute_sync(
+        values,
+        mode,
+        epochs_average,
+        optimization=optimization,
+    )
 
     return result
 
@@ -475,8 +498,7 @@ def compute_sync(
     complex_signal: np.ndarray,
     mode: str,
     epochs_average: bool = True,
-    optimization: Optional[str] = None,
-    priority: Optional[list] = None,
+    optimization: Optional[Union[str, list]] = None,
 ) -> np.ndarray:
     """
     Computes frequency-domain connectivity measures from analytic signals.
@@ -503,12 +525,20 @@ def compute_sync(
         If True, connectivity values are averaged across epochs (default)
         If False, epoch-by-epoch connectivity is preserved
     optimization : str, optional
-        Optimization strategy. May require extra dependencies.
-        Currently only available for 'accorr'. Options:
-        - None: standard numpy implementation (default)
-        - 'auto': best available (torch > numba > numpy)
+        Computation backend, for every metric. May require extra
+        dependencies. Options:
+        - None or 'numpy': standard numpy implementation (default)
+        - 'auto': best GPU backend for this metric and platform, from the
+          ``AUTO_PRIORITY`` table of ``hypyp.sync.base``; falls back to numba,
+          then numpy, when no GPU backend can be used
         - 'numba': numba JIT compilation (falls back to numpy if unavailable)
         - 'torch': PyTorch with auto-detected GPU (falls back gracefully)
+        - 'metal': Apple Metal kernels (PLI, wPLI and ACCorr only)
+        - 'cuda_kernel': CUDA kernels through CuPy
+        - a list of these backend names, such as ``['metal', 'numba']``:
+          the first backend that can run on the machine is used, CPU
+          backends included, and numpy with a warning when none can
+        See ``hypyp.sync.base.BaseMetric`` for the fallback rules.
 
     Returns
     -------
@@ -520,7 +550,12 @@ def compute_sync(
     Raises
     ------
     ValueError
-        If an unsupported connectivity metric is specified
+        If an unsupported connectivity metric is specified, if
+        ``optimization`` is unknown, or is a list that is empty or names
+        something that is not a backend
+    TypeError
+        If a list given as ``optimization`` holds something that is not a
+        string
 
     Modes
     -----
@@ -594,7 +629,7 @@ def compute_sync(
     if mode_normalized not in METRICS:
         raise ValueError(f'Metric type "{mode}" not supported.')
 
-    metric = get_metric(mode_normalized, optimization=optimization, priority=priority)
+    metric = get_metric(mode_normalized, optimization=optimization)
     con = metric.compute(complex_signal, n_samp, transpose_axes)
 
     con = con.swapaxes(0, 1)  # n_freq x n_epoch x 2*n_ch x 2*n_ch
