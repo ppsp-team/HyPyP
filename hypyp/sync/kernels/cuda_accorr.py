@@ -11,6 +11,7 @@ target has 9.7 TFLOPS of fp64).
 import numpy as np
 
 from . import CUPY_AVAILABLE
+from ._cuda_dispatch import check_index_range
 
 if CUPY_AVAILABLE:
     import cupy as cp
@@ -89,10 +90,11 @@ def accorr_cuda(complex_signal):
     Custom dispatch (not run_pairwise_kernel) because ACCorr needs an
     extra angle buffer for the sin^2 denominator in pass 2.
     """
-    kernel = _get_accorr()
-
     E, F, C, T = complex_signal.shape
     n_ef = E * F
+    check_index_range(n_ef, C, T)
+
+    kernel = _get_accorr()
 
     z = complex_signal / np.abs(complex_signal)
     c_flat = cp.asarray(

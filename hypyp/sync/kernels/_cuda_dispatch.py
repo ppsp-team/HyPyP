@@ -18,6 +18,68 @@ if CUPY_AVAILABLE:
     import cupy as cp
 
 
+# Every CUDA kernel computes its indices as C ``int`` (32 bits, signed): the
+# input offset ``ef * n_ch * n_t + i * n_t + t``, the output offset
+# ``ef * n_ch * n_ch + i * n_ch + j``, the thread id and the thread bound
+# ``n_ef * n_pairs``. The largest index of a buffer of ``count`` elements is
+# ``count - 1``, so each buffer may hold at most 2**31 elements, and the bound
+# ``n_ef * n_pairs`` must itself fit, that is stay below 2**31.
+INT32_INDEX_LIMIT = 2**31
+
+
+def check_index_range(n_ef, n_ch, n_t):
+    """
+    Refuse an input whose element counts overflow the kernels' 32-bit indices.
+
+    Called before any data is copied to the device.
+
+    Parameters
+    ----------
+    n_ef : int
+        Number of epochs times number of frequency bands.
+    n_ch : int
+        Number of channels.
+    n_t : int
+        Number of time samples.
+
+    Raises
+    ------
+    ValueError
+        If ``n_ef * n_ch * n_t`` or ``n_ef * n_ch * n_ch`` exceeds ``2**31``,
+        or if ``n_ef * n_pairs`` reaches it, with ``n_pairs = n_ch * (n_ch +
+        1) / 2``. Past that size the indices wrap to negative values: measured
+        on an H100 and an A100, the call then fails with
+        ``cudaErrorIllegalAddress`` or ``cudaErrorInvalidAddressSpace``, after
+        the inputs have been copied to the device, and the CUDA context of the
+        process is left unusable (issue #298).
+
+    Examples
+    --------
+    >>> check_index_range(131072, 16, 1024)  # exactly 2**31 input elements
+    >>> check_index_range(131073, 16, 1024)  # doctest: +ELLIPSIS
+    Traceback (most recent call last):
+    ...
+    ValueError: ...
+    """
+    n_pairs = n_ch * (n_ch + 1) // 2
+    counts = {
+        "input": n_ef * n_ch * n_t,
+        "output": n_ef * n_ch * n_ch,
+    }
+    too_large = [name for name, count in counts.items() if count > INT32_INDEX_LIMIT]
+    if n_ef * n_pairs >= INT32_INDEX_LIMIT:
+        too_large.append("thread count")
+    if too_large:
+        largest = max(*counts.values(), n_ef * n_pairs)
+        raise ValueError(
+            f"Input too large for the CUDA kernels: {n_ef} epoch-frequency "
+            f"slices of {n_ch} channels and {n_t} samples address {largest} "
+            f"elements ({', '.join(too_large)}), above the {INT32_INDEX_LIMIT} "
+            "that their 32-bit indices can reach. Split the epochs into "
+            "smaller batches or use another backend."
+        )
+
+
 def run_pairwise_kernel(complex_signal, get_kernel_fn):
     """
     Shared dispatch for pairwise CUDA kernels.
@@ -45,10 +107,11 @@ def run_pairwise_kernel(complex_signal, get_kernel_fn):
     The CuPy default memory pool is explicitly freed before returning, so
     repeated calls in a tight loop don't accumulate device allocations.
     """
-    kernel = get_kernel_fn()
-
     E, F, C, T = complex_signal.shape
     n_ef = E * F
+    check_index_range(n_ef, C, T)
+
+    kernel = get_kernel_fn()
 
     c_flat = cp.asarray(
         np.ascontiguousarray(np.real(complex_signal).reshape(n_ef, C, T)),
