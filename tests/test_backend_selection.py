@@ -294,7 +294,7 @@ def test_pair_connectivity_forwards_optimization(monkeypatch, optimization):
         analyses.pair_connectivity(
             _pair(), 256, {"alpha": [8, 12]}, "plv", optimization=optimization
         )
-    assert seen == {"optimization": optimization}
+    assert seen["optimization"] == optimization
 
 
 def test_pair_connectivity_default_unchanged():

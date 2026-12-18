@@ -376,6 +376,7 @@ def pair_connectivity(
     epochs_average: bool = True,
     optimization: Optional[Union[str, list]] = None,
     trim_edges: bool = True,
+    metric_params: Optional[dict] = None,
 ) -> np.ndarray:
     """
     Computes frequency-domain connectivity measures between two participants.
@@ -443,6 +444,14 @@ def pair_connectivity(
         reproduce the values of HyPyP 0.6.2 and earlier. Has no effect when
         ``frequencies`` is a list, which uses the multitaper method.
 
+    metric_params : dict, optional
+        Parameters of the metric itself, passed to ``compute_sync``
+        and from there as keyword arguments to its
+        class in ``hypyp.sync`` (default: none). The one available today is
+        ``{'signed': True}`` for 'imaginary_coh', which keeps the sign of
+        the imaginary part (see ``hypyp.sync.ImCoh``). A parameter the
+        metric does not take raises ``TypeError``.
+
     Returns
     -------
     result : np.ndarray
@@ -504,6 +513,7 @@ def pair_connectivity(
         mode,
         epochs_average,
         optimization=optimization,
+        metric_params=metric_params,
     )
 
     return result
@@ -514,6 +524,7 @@ def compute_sync(
     mode: str,
     epochs_average: bool = True,
     optimization: Optional[Union[str, list]] = None,
+    metric_params: Optional[dict] = None,
 ) -> np.ndarray:
     """
     Computes frequency-domain connectivity measures from analytic signals.
@@ -559,6 +570,12 @@ def compute_sync(
           the first backend that can run on the machine is used, CPU
           backends included, and numpy with a warning when none can
         See ``hypyp.sync.base.BaseMetric`` for the fallback rules.
+    metric_params : dict, optional
+        Parameters of the metric itself, passed as keyword arguments to its
+        class in ``hypyp.sync`` (default: none). The one available today is
+        ``{'signed': True}`` for 'imaginary_coh', which keeps the sign of
+        the imaginary part (see ``hypyp.sync.ImCoh``). A parameter the
+        metric does not take raises ``TypeError``.
 
     Returns
     -------
@@ -575,7 +592,8 @@ def compute_sync(
         something that is not a backend
     TypeError
         If a list given as ``optimization`` holds something that is not a
-        string
+        string, or if ``metric_params`` is not a dict or holds a parameter
+        the metric does not take
 
     Modes
     -----
@@ -595,7 +613,11 @@ def compute_sync(
         Nolte et al. (2004). *Clinical Neurophysiology*, 115(10), 2292–2307.
         Nunez, P. L., & Srinivasan, R. (2006). *Electric fields of the brain*. Oxford University Press.
     'imaginary_coh' / 'imcoh' : Imaginary Coherence
-        ``Im(⟨S₁₂⟩) / √(⟨|S₁|²⟩·⟨|S₂|²⟩)`` — volume-conduction resistant.
+        ``|Im(⟨S₁₂⟩)| / √(⟨|S₁|²⟩·⟨|S₂|²⟩)`` — ranges [0, 1],
+        volume-conduction resistant. With ``metric_params={'signed': True}``
+        the absolute value is not taken: the value ranges [-1, 1], is
+        positive at ``[i, j]`` when channel i leads channel j in phase by
+        less than half a cycle, and the matrix is antisymmetric.
         Nolte et al. (2004). *Clinical Neurophysiology*, 115(10), 2292–2307.
     'pli' : Phase Lag Index
         ``|⟨sign(Im(S₁₂))⟩|`` — ranges [0, 1], insensitive to zero-lag coupling.
@@ -651,7 +673,9 @@ def compute_sync(
     if mode_normalized not in METRICS:
         raise ValueError(f'Metric type "{mode}" not supported.')
 
-    metric = get_metric(mode_normalized, optimization=optimization)
+    metric = get_metric(
+        mode_normalized, optimization=optimization, metric_params=metric_params
+    )
     con = metric.compute(complex_signal, n_samp, transpose_axes)
 
     con = con.swapaxes(0, 1)  # n_freq x n_epoch x 2*n_ch x 2*n_ch
