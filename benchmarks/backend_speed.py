@@ -908,6 +908,8 @@ def environment_record(args, memory_limit: int) -> dict:
             record["hypyp_path"] = str(root.relative_to(top))
     except Exception:
         pass
+    if args.commit:
+        record["hypyp_commit"] = args.commit
     if base.NUMBA_AVAILABLE:
         record["numba_threading_layer_predicted_lock"] = base._numba_layer_needs_lock()
         import numba
@@ -1009,6 +1011,12 @@ def parse_args(argv=None):
         "--timeout", type=float, default=60.0, help="seconds allowed for one call"
     )
     parser.add_argument("--seed", type=int, default=SEED)
+    parser.add_argument(
+        "--commit",
+        default=None,
+        help="commit of the measured tree, recorded when it is not a git "
+        "checkout (an exported copy on a cluster)",
+    )
     parser.add_argument("--log-level", default="INFO")
     return parser.parse_args(argv)
 
