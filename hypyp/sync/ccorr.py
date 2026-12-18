@@ -163,40 +163,6 @@ class CCorr(BaseMetric):
         con = torch.abs(num / den)
         return con.cpu().numpy()
 
-    def _compute_torch_cpu_circmean(
-        self, complex_signal: np.ndarray, n_samp: int, transpose_axes: tuple
-    ) -> np.ndarray:
-        """
-        Hybrid approach: circular mean in float64 on CPU, correlation on GPU.
-
-        Computes the precision-sensitive circular mean (arctan2) in float64
-        on CPU, then transfers the centered signal to GPU for the einsum.
-        Kept for comparison with the angle-free reformulation.
-        """
-        device = self._device
-        float_type = torch.float32 if device == "mps" else torch.float64
-
-        # Step 1: Circular mean in float64 on CPU (precision-critical)
-        angle = np.angle(complex_signal)
-        mu_angle = np.arctan2(
-            np.mean(np.sin(angle), axis=3),
-            np.mean(np.cos(angle), axis=3),
-        ).reshape(
-            complex_signal.shape[0], complex_signal.shape[1], complex_signal.shape[2], 1
-        )
-        centered = np.sin(angle - mu_angle)  # float64, precise
-
-        # Step 2: Transfer centered signal to GPU for einsum
-        d = torch.from_numpy(centered).to(device=device, dtype=float_type)
-
-        formula = "efit,efjt->efij"
-        num = torch.einsum(formula, d, d)
-        sum_sq = torch.sum(d**2, dim=3)
-        den = torch.sqrt(torch.einsum("efi,efj->efij", sum_sq, sum_sq))
-
-        con = torch.abs(num / den)
-        return con.cpu().numpy()
-
 
 # Numba JIT kernel (module-level for caching)
 if NUMBA_AVAILABLE:

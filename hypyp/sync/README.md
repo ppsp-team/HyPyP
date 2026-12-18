@@ -213,7 +213,9 @@ parameter in `compute_sync()` or the class constructor.
 ### `optimization='auto'` — Benchmark-Driven Dispatch
 
 The `'auto'` mode selects the best GPU backend for each metric based on
-benchmark data compiled from Mac M4 Max (131 runs) and Narval A100 (111 runs).
+benchmark data compiled in April 2026 from Mac M4 Max (131 runs) and Narval A100
+(111 runs). The scripts and results of those runs are not in this repository,
+so the table cannot be re-derived from it yet.
 
 **MPS (Apple Silicon):**
 - Einsum metrics (PLV, CCorr, Coh, ImCoh, EnvCorr, PowCorr): torch (batched BLAS)

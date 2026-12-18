@@ -27,10 +27,12 @@ Design note
 ``AUTO_PRIORITY`` is intentionally kept as a Python dict (not
 externalised to a YAML file) for three reasons:
 
-1. The values are not user-tunable — they are derived from benchmarks
-   on Mac M4 Max (131 rows) and Narval A100 (111 rows) and need
-   re-derivation if the kernels change. Putting them in YAML would
-   wrongly suggest they are configuration knobs.
+1. The values are not user-tunable — they are derived from benchmark
+   runs made in April 2026 on a Mac M4 Max (131 rows) and a Narval
+   A100 (111 rows) and need re-derivation if the kernels change. The
+   scripts and results of those runs are not in this repository, so the
+   table cannot be re-derived from it yet. Putting the values in YAML
+   would wrongly suggest they are configuration knobs.
 2. A caller who wants another order passes a list of backend names as
    ``optimization`` (``optimization=['metal', 'torch']``), which is the
    override path users actually need.
@@ -38,8 +40,8 @@ externalised to a YAML file) for three reasons:
    comment block; a YAML file would split the explanation from the
    data.
 
-If a future benchmark sweep changes the optimal backend, the change
-should be a code edit (with a tests/benchmarks update) — not a config
+If a future benchmark changes the optimal backend, the change should
+be a code edit that names the benchmark it rests on — not a config
 change.
 """
 
@@ -205,7 +207,8 @@ from .kernels import METAL_AVAILABLE, CUPY_AVAILABLE
 # ---------------------------------------------------------------------------
 # Benchmark-driven GPU backend priority for optimization='auto'
 # ---------------------------------------------------------------------------
-# Compiled from Mac M4 Max (131 rows) and Narval A100 (111 rows) benchmarks.
+# Compiled from benchmark runs of April 2026 on Mac M4 Max (131 rows) and
+# Narval A100 (111 rows); their scripts and results are not in this repository.
 # Format: {metric_name: {platform: [gpu_backend_1, gpu_backend_2]}}
 # First available GPU backend in the list wins.
 #
@@ -782,7 +785,7 @@ class BaseMetric(ABC):
             - ``None`` or ``'numpy'``: standard numpy, no acceleration
               (default).
             - ``'auto'``: best available backend, selected per-metric from
-              the ``AUTO_PRIORITY`` table (compiled from benchmarks).
+              the ``AUTO_PRIORITY`` table (compiled from April 2026 benchmarks).
               See ``_resolve_auto`` for details.
             - ``'numba'``: JIT-compiled loops via numba. Falls back to numpy
               with a UserWarning if numba is not installed.
@@ -916,7 +919,7 @@ class BaseMetric(ABC):
         Benchmark-driven backend selection, per metric and platform.
 
         Uses the ``AUTO_PRIORITY`` table compiled from Mac M4 Max and
-        Narval A100 benchmarks. Iterates the list of the metric for the
+        Narval A100 benchmarks of April 2026. Iterates the list of the metric for the
         platform and returns the first available backend the metric
         implements. An available
         backend the metric does not implement ends the search in numpy with
