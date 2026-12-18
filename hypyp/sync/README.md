@@ -183,12 +183,13 @@ parameter in `compute_sync()` or the class constructor.
 
 | Value | Backend | Device | Notes |
 |-------|---------|--------|-------|
-| `None` (default) | NumPy | CPU | Standard, no extra dependencies |
+| `None` (default) or `'numpy'` | NumPy | CPU | Standard, no extra dependencies |
 | `'auto'` | Best available | Auto | Selects best GPU backend per metric and platform |
 | `'numba'` | Numba JIT | CPU | Fused single-pass kernels with `prange` parallelism |
 | `'torch'` | PyTorch | GPU/CPU | Batched einsum; MPS (Apple) / CUDA (NVIDIA) / CPU |
 | `'metal'` | Metal shaders | Apple GPU | Custom compute shaders for PLI, wPLI, ACCorr only |
 | `'cuda_kernel'` | CuPy RawKernel | NVIDIA GPU | Custom CUDA kernels; float64 precision |
+| a list, e.g. `['metal', 'numba']` | First that can run | Depends | Your own order; see below |
 
 ### `optimization='auto'` — Benchmark-Driven Dispatch
 
@@ -203,12 +204,32 @@ benchmark data compiled from Mac M4 Max (131 runs) and Narval A100 (111 runs).
 - All metrics: `cuda_kernel` first (pairwise computation, OOM-safe at 512+ channels),
   with torch as fallback.
 
-The priority can be overridden per-call:
+If no GPU backend is available, `'auto'` falls back to numba, then numpy.
+The GPU is detected through torch: without torch, `'auto'` stays on the CPU
+even when the Metal or CuPy kernels are installed, and says so; request them
+with `optimization='metal'` or `optimization='cuda_kernel'`.
+
+### Your own order: a list of backends
+
+To choose the order yourself, give a list of backend names (`'numpy'`,
+`'numba'`, `'torch'`, `'metal'`, `'cuda_kernel'`) as `optimization`:
+
 ```python
-get_metric("plv", optimization="auto", priority=["torch", "cuda_kernel"])
+get_metric("pli", optimization=["metal", "cuda_kernel", "numba"])
 ```
 
-If no GPU backend is available, `'auto'` falls back to numba, then numpy.
+The backends are tried in the order of the list, CPU backends included, and
+the first one that can run is used: the metric must implement it and the
+machine must have what it needs. `'torch'` counts only when torch sees a GPU.
+Backends that cannot run are skipped without a warning, so the same list
+serves every machine: the call above uses Metal on a Mac, the CUDA kernels on
+an NVIDIA machine and numba elsewhere. When no backend of the list can run,
+the computation uses numpy and a warning gives the reason for each backend.
+An empty list or a name that is not a backend raises an error.
+
+The `priority` argument of earlier versions is removed: write
+`optimization=["metal", "torch"]` instead of
+`optimization="auto", priority=["metal", "torch"]`.
 
 ### Precision
 
@@ -283,9 +304,9 @@ con = compute_sync(complex_signal, "plv", optimization="auto")
 # Specific backend
 con = compute_sync(complex_signal, "pli", optimization="metal")
 
-# Custom priority
+# Your own order: the first backend of the list that can run
 con = compute_sync(
-    complex_signal, "coh", optimization="auto", priority=["torch", "cuda_kernel"]
+    complex_signal, "coh", optimization=["cuda_kernel", "torch", "numba"]
 )
 
 # Direct class instantiation

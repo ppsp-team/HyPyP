@@ -1188,27 +1188,26 @@ class TestAutoDispatch:
                 f"{metric_name} auto: expected metal, got {m._backend}"
             )
 
-    def test_auto_priority_override(self):
-        """Custom priority overrides the AUTO_PRIORITY table."""
-        m = get_metric("plv", optimization="auto", priority=["numba"])
+    def test_list_selects_a_cpu_backend(self):
+        """A list of backends may name a CPU backend, which is then used."""
+        with warnings.catch_warnings():
+            # Without numba the list falls back to numpy with a warning.
+            warnings.simplefilter("ignore", UserWarning)
+            m = get_metric("plv", optimization=["numba"])
         if NUMBA_AVAILABLE:
             assert m._backend == "numba"
         else:
             assert m._backend == "numpy"
 
-    def test_auto_priority_skips_unavailable(self):
-        """Priority list gracefully skips unavailable backends."""
+    def test_list_skips_unavailable(self):
+        """A list of backends skips the ones the machine cannot run."""
         with (
             patch("hypyp.sync.base.METAL_AVAILABLE", False),
             patch("hypyp.sync.base.CUPY_AVAILABLE", False),
+            patch("hypyp.sync.base.NUMBA_AVAILABLE", True),
         ):
-            m = get_metric(
-                "pli", optimization="auto", priority=["metal", "cuda_kernel", "numba"]
-            )
-            if NUMBA_AVAILABLE:
-                assert m._backend == "numba"
-            else:
-                assert m._backend == "numpy"
+            m = get_metric("pli", optimization=["metal", "cuda_kernel", "numba"])
+        assert m._backend == "numba"
 
     def test_auto_fallback_cpu_only(self):
         """On CPU-only machines, auto warns and falls back to numba or numpy."""
@@ -1223,10 +1222,11 @@ class TestAutoDispatch:
             else:
                 assert m._backend == "numpy"
 
-    def test_priority_parameter_propagated_via_get_metric(self):
-        """get_metric passes priority through to the metric class."""
-        m = get_metric("accorr", optimization="auto", priority=["numba"])
-        assert m._priority == ["numba"]
+    def test_priority_argument_is_removed(self):
+        """The priority argument of earlier versions no longer exists: a list
+        given as optimization replaces it."""
+        with pytest.raises(TypeError, match="priority"):
+            get_metric("accorr", optimization="auto", priority=["numba"])
 
 
 class TestBackendCapability:
@@ -1330,26 +1330,29 @@ class TestBackendCapability:
         stub.assert_called_once_with(metric, "signal", 7, (0, 1, 3, 2))
 
     @pytest.mark.parametrize("mode", sorted(set(METRICS) - {"pli", "wpli", "accorr"}))
-    @pytest.mark.parametrize("priority", [["metal", "torch"], ["metal"]])
-    def test_auto_priority_unsupported_backend_stays_on_numpy(self, mode, priority):
+    def test_list_moves_past_an_unsupported_backend(self, mode):
         """
-        A priority list that reaches an available backend the metric cannot
-        run keeps computing in numpy, as before, but now says so.
-
-        The 0.6 series changes no computed value: moving on to the next
-        backend of the list (torch, or the numba fallback) would.
+        A list that names a backend the metric does not implement moves on
+        to the next backend of the list, without a warning.
         """
         with (
             patch("hypyp.sync.base.METAL_AVAILABLE", True),
             patch("hypyp.sync.base.TORCH_AVAILABLE", True),
             patch("hypyp.sync.base.MPS_AVAILABLE", True),
-            patch("hypyp.sync.base.NUMBA_AVAILABLE", True),
         ):
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", UserWarning)
+                metric = get_metric(mode, optimization=["metal", "torch"])
+        assert (metric._backend, metric._device) == ("torch", "mps")
+
+    @pytest.mark.parametrize("mode", sorted(set(METRICS) - {"pli", "wpli", "accorr"}))
+    def test_list_of_unsupported_backends_falls_back_to_numpy(self, mode):
+        """When no backend of the list can run, the metric computes in numpy
+        and the warning says why."""
+        with patch("hypyp.sync.base.METAL_AVAILABLE", True):
             with pytest.warns(UserWarning, match="no Metal implementation"):
-                metric = get_metric(mode, optimization="auto", priority=priority)
-        assert (metric._backend, metric._device) == ("numpy", "cpu"), (
-            f"{mode}: priority={priority} resolved to {metric._backend!r}"
-        )
+                metric = get_metric(mode, optimization=["metal"])
+        assert (metric._backend, metric._device) == ("numpy", "cpu")
 
     def test_unknown_backend_fails_closed(self, complex_signal):
         """
@@ -1393,15 +1396,11 @@ class TestBackendCapability:
             result, PLV()._compute_numpy(complex_signal, n_samp, axes)
         )
 
-    def test_priority_fallback_warning_names_the_skipped_backend(self):
+    def test_list_fallback_warning_names_the_skipped_backend(self):
         """
-        When the only backend of a priority list has no implementation and
-        cannot run on the machine either, the fallback warning must give the
-        first reason.
-
-        Before, priority=['metal'] on an einsum metric warned "No GPU backend
-        available" on a CUDA machine, where a GPU backend was available,
-        without mentioning that the metric has no Metal kernel.
+        When the only backend of a list has no implementation and cannot run
+        on the machine either, the fallback warning must give the first
+        reason, not blame the machine.
         """
         with (
             patch("hypyp.sync.base.METAL_AVAILABLE", False),
@@ -1411,19 +1410,16 @@ class TestBackendCapability:
         ):
             with warnings.catch_warnings(record=True) as caught:
                 warnings.simplefilter("always")
-                metric = get_metric("plv", optimization="auto", priority=["metal"])
+                metric = get_metric("plv", optimization=["metal"])
 
-        assert metric._backend in ("numba", "numpy")
+        assert metric._backend == "numpy"
         messages = [
             str(w.message) for w in caught if issubclass(w.category, UserWarning)
         ]
         assert any("'plv' has no Metal implementation" in m for m in messages), (
             f"fallback warning does not explain the skip (messages: {messages})"
         )
-        assert not any("No GPU backend available" in m for m in messages)
-        # The message must stay true when the CPU fallback is numba: it speaks
-        # of GPU backends only.
-        assert any("no GPU backend of the priority list" in m for m in messages)
+        assert not any("No GPU" in m for m in messages)
 
     @staticmethod
     def _legacy_metric(with_helper=False):
@@ -1454,8 +1450,8 @@ class TestBackendCapability:
             (dict(optimization="numba"), "numba"),
             (dict(optimization="torch"), "torch"),
             (dict(optimization="metal"), "metal"),
-            (dict(optimization="auto", priority=["metal", "torch"]), "metal"),
-            (dict(optimization="auto", priority=["torch"]), "torch"),
+            (dict(optimization=["metal", "torch"]), "metal"),
+            (dict(optimization=["torch"]), "torch"),
         ],
     )
     @pytest.mark.parametrize("with_helper", [False, True])

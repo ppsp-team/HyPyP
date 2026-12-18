@@ -41,7 +41,7 @@ Per-metric mathematical details and references live in each metric
 class's docstring.
 """
 
-from typing import Optional
+from typing import Optional, Union
 
 from .base import (
     BaseMetric,
@@ -107,7 +107,7 @@ __all__ = [
 
 
 def get_metric(
-    mode: str, optimization: Optional[str] = None, priority: Optional[list] = None
+    mode: str, optimization: Optional[Union[str, list]] = None
 ) -> BaseMetric:
     """
     Get a connectivity metric instance by name.
@@ -118,12 +118,12 @@ def get_metric(
         Name of the connectivity metric. One of: 'plv', 'ccorr', 'accorr',
         'coh', 'imcoh', 'pli', 'wpli', 'envcorr', 'powcorr'. The aliases
         'imaginary_coh', 'envelope_corr' and 'pow_corr' are accepted too.
-    optimization : str, optional
-        Optimization strategy. Options: None, 'auto', 'numba', 'torch',
-        'metal', 'cuda_kernel'. See BaseMetric for fallback behavior.
-    priority : list of str, optional
-        Custom backend priority for ``'auto'`` mode. Overrides the default
-        ``AUTO_PRIORITY`` table. Example: ``['metal', 'torch', 'numba']``.
+    optimization : str or list of str, optional
+        Optimization strategy. Options: None or 'numpy', 'auto', 'numba',
+        'torch', 'metal', 'cuda_kernel', or a list of backend names such as
+        ``['metal', 'numba']``, tried in order: the first backend that can
+        run on the machine is used, numpy with a warning when none can.
+        See BaseMetric for fallback behavior.
 
     Returns
     -------
@@ -133,14 +133,19 @@ def get_metric(
     Raises
     ------
     ValueError
-        If the mode is not recognized.
+        If the mode is not recognized, ``optimization`` is unknown, or
+        ``optimization`` is a list that is empty or holds a name that is not
+        a backend.
+    TypeError
+        If a list given as ``optimization`` holds something that is not a
+        string.
 
     Examples
     --------
     >>> from hypyp.sync import get_metric
     >>> plv = get_metric('plv', optimization='auto')          # benchmark-driven
-    >>> pli = get_metric('pli', optimization='auto',
-    ...                  priority=['numba', 'metal'])          # custom priority
+    >>> pli = get_metric('pli', optimization=['metal', 'numba'])  # your order
+    >>> wpli = get_metric('wpli', optimization='numba')       # numba, on the CPU
     """
     mode_lower = mode.lower()
     # a name registered in METRICS wins, so an alias never hides a metric
@@ -151,4 +156,4 @@ def get_metric(
         available = ", ".join(METRICS.keys())
         raise ValueError(f"Unknown metric mode '{mode}'. Available: {available}")
 
-    return METRICS[mode_lower](optimization=optimization, priority=priority)
+    return METRICS[mode_lower](optimization=optimization)

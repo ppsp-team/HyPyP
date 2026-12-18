@@ -32,7 +32,7 @@ The numba JIT and PyTorch GPU/MPS backends were also developed by @m2march and
 integrated into the modular sync architecture in PR #250.
 """
 
-from typing import Optional
+from typing import Optional, Union
 
 import numpy as np
 from tqdm import tqdm
@@ -84,11 +84,10 @@ class ACCorr(BaseMetric):
 
     def __init__(
         self,
-        optimization: Optional[str] = None,
-        priority: Optional[list] = None,
+        optimization: Optional[Union[str, list]] = None,
         show_progress: bool = True,
     ):
-        super().__init__(optimization, priority)
+        super().__init__(optimization)
         self.show_progress = show_progress
 
     def compute(
