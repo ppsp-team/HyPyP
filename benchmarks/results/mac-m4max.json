@@ -1,0 +1,226 @@
+{
+  "label": "mac-m4max",
+  "date_utc": "2026-12-19T03:48:25Z",
+  "hypyp_version": "0.6.2",
+  "hypyp_path": "hypyp",
+  "hypyp_commit": "fc461684f6447945d83204654971f1ccb848fbbb",
+  "python": "3.12.12",
+  "os": "Darwin 27.3.0",
+  "machine": "arm64",
+  "cpu_model": "Apple M4 Max",
+  "cpu_count_logical": 16,
+  "memory_total_gb": 64.0,
+  "memory_limit_gb": 44.8,
+  "timeout_s": 60.0,
+  "seed": 311,
+  "grid": [
+    [
+      "channels",
+      "ch16",
+      20,
+      16,
+      5,
+      1000
+    ],
+    [
+      "channels",
+      "ch64",
+      20,
+      64,
+      5,
+      1000
+    ],
+    [
+      "channels",
+      "ch128",
+      20,
+      128,
+      5,
+      1000
+    ],
+    [
+      "channels",
+      "ch256",
+      20,
+      256,
+      5,
+      1000
+    ],
+    [
+      "channels",
+      "ch512",
+      20,
+      512,
+      5,
+      1000
+    ],
+    [
+      "volume",
+      "vol10x256",
+      10,
+      128,
+      5,
+      256
+    ],
+    [
+      "volume",
+      "vol40x512",
+      40,
+      128,
+      5,
+      512
+    ],
+    [
+      "volume",
+      "vol100x1000",
+      100,
+      128,
+      5,
+      1000
+    ],
+    [
+      "volume",
+      "vol200x2000",
+      200,
+      128,
+      5,
+      2000
+    ]
+  ],
+  "versions": {
+    "hypyp": "0.6.2",
+    "numpy": "2.4.3",
+    "scipy": "1.17.1",
+    "numba": "0.64.0",
+    "llvmlite": "0.46.0",
+    "torch": "2.10.0",
+    "cupy": null,
+    "pyobjc-framework-Metal": "13.1"
+  },
+  "thread_env": {
+    "OMP_NUM_THREADS": null,
+    "MKL_NUM_THREADS": null,
+    "NUMBA_NUM_THREADS": null,
+    "NUMBA_THREADING_LAYER": null
+  },
+  "auto_priority": {
+    "plv": {
+      "mps": [
+        "torch"
+      ],
+      "cuda": [
+        "cuda_kernel",
+        "torch"
+      ]
+    },
+    "ccorr": {
+      "mps": [
+        "torch"
+      ],
+      "cuda": [
+        "cuda_kernel",
+        "torch"
+      ]
+    },
+    "coh": {
+      "mps": [
+        "torch"
+      ],
+      "cuda": [
+        "cuda_kernel",
+        "torch"
+      ]
+    },
+    "imcoh": {
+      "mps": [
+        "torch"
+      ],
+      "cuda": [
+        "cuda_kernel",
+        "torch"
+      ]
+    },
+    "envcorr": {
+      "mps": [
+        "torch"
+      ],
+      "cuda": [
+        "cuda_kernel",
+        "torch"
+      ]
+    },
+    "powcorr": {
+      "mps": [
+        "torch"
+      ],
+      "cuda": [
+        "cuda_kernel",
+        "torch"
+      ]
+    },
+    "pli": {
+      "mps": [
+        "metal",
+        "torch"
+      ],
+      "cuda": [
+        "cuda_kernel",
+        "torch"
+      ]
+    },
+    "wpli": {
+      "mps": [
+        "metal",
+        "torch"
+      ],
+      "cuda": [
+        "cuda_kernel",
+        "torch"
+      ]
+    },
+    "accorr": {
+      "mps": [
+        "metal",
+        "torch"
+      ],
+      "cuda": [
+        "cuda_kernel",
+        "torch"
+      ]
+    }
+  },
+  "capabilities": {
+    "torch": true,
+    "mps": true,
+    "cuda": false,
+    "numba": true,
+    "metal_bindings": true,
+    "cupy_bindings": false,
+    "metal_device_problem": null,
+    "cuda_device_problem": "CuPy is not available"
+  },
+  "gpu": "Apple M4 Max",
+  "numba_threading_layer_predicted_lock": true,
+  "numba_num_threads": 16,
+  "platform": "mps",
+  "metrics": [
+    "plv",
+    "ccorr",
+    "coh",
+    "imcoh",
+    "envcorr",
+    "powcorr",
+    "pli",
+    "wpli",
+    "accorr"
+  ],
+  "backends": [
+    "numpy",
+    "numba",
+    "torch",
+    "metal",
+    "cuda_kernel",
+    "torch_circmean"
+  ],
+  "elapsed_s": 5760.6
+}
