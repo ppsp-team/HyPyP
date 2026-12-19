@@ -213,17 +213,22 @@ parameter in `compute_sync()` or the class constructor.
 ### `optimization='auto'` — Benchmark-Driven Dispatch
 
 The `'auto'` mode selects the best GPU backend for each metric based on
-benchmark data compiled in April 2026 from Mac M4 Max (131 runs) and Narval A100
-(111 runs). The scripts and results of those runs are not in this repository,
-so the table cannot be re-derived from it yet.
+benchmark data first compiled in April 2026 from Mac M4 Max (131 runs) and
+Narval A100 (111 runs), whose scripts and results are not in this repository.
+The harness in `benchmarks/` measured the backends again in December 2026 on a
+Mac M4 Max, an NVIDIA A100 node and a CPU-only node; its results are in
+`benchmarks/results/`. They confirm the Mac order and moved torch ahead of the
+CUDA kernels for the six einsum metrics.
 
 **MPS (Apple Silicon):**
 - Einsum metrics (PLV, CCorr, Coh, ImCoh, EnvCorr, PowCorr): torch (batched BLAS)
 - Sign-based (PLI, wPLI) + ACCorr: Metal custom kernels
 
 **CUDA (NVIDIA):**
-- All metrics: `cuda_kernel` first (pairwise computation, OOM-safe at 512+ channels),
-  with torch as fallback.
+- Einsum metrics (PLV, CCorr, Coh, ImCoh, EnvCorr, PowCorr): torch, then
+  `cuda_kernel`. On an A100, torch was 1.8 to 5.5 times faster at every size
+  from 16 to 512 channels and never ran out of memory.
+- Sign-based (PLI, wPLI) + ACCorr: `cuda_kernel`, then torch.
 
 If no GPU backend is available, `'auto'` falls back to numba, then numpy.
 The GPU is detected by torch when torch is installed, and otherwise by the

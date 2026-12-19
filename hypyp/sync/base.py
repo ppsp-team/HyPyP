@@ -28,11 +28,14 @@ Design note
 externalised to a YAML file) for three reasons:
 
 1. The values are not user-tunable — they are derived from benchmark
-   runs made in April 2026 on a Mac M4 Max (131 rows) and a Narval
-   A100 (111 rows) and need re-derivation if the kernels change. The
-   scripts and results of those runs are not in this repository, so the
-   table cannot be re-derived from it yet. Putting the values in YAML
-   would wrongly suggest they are configuration knobs.
+   runs and need re-derivation if the kernels change. The table was
+   first compiled from runs made in April 2026 on a Mac M4 Max (131
+   rows) and a Narval A100 (111 rows), whose scripts and results are
+   not in this repository. The harness in ``benchmarks/`` measured it
+   again in December 2026 on a Mac M4 Max, an NVIDIA A100 node and a
+   CPU-only node, and its results are in ``benchmarks/results/``; the
+   CUDA order of the einsum metrics rests on them. Putting the values in
+   YAML would wrongly suggest they are configuration knobs.
 2. A caller who wants another order passes a list of backend names as
    ``optimization`` (``optimization=['metal', 'torch']``), which is the
    override path users actually need.
@@ -241,8 +244,12 @@ def _device_problem(backend: str):
 # ---------------------------------------------------------------------------
 # Benchmark-driven GPU backend priority for optimization='auto'
 # ---------------------------------------------------------------------------
-# Compiled from benchmark runs of April 2026 on Mac M4 Max (131 rows) and
-# Narval A100 (111 rows); their scripts and results are not in this repository.
+# First compiled from benchmark runs of April 2026 on Mac M4 Max (131 rows) and
+# Narval A100 (111 rows), whose scripts and results are not in this repository.
+# The harness in benchmarks/ measured it again in December 2026 on a Mac M4
+# Max, an NVIDIA A100 node and a CPU-only node (benchmarks/results/), under the
+# rule of benchmarks/compare_auto_priority.py. The MPS order is confirmed as it
+# stands; the CUDA order of the six einsum metrics follows that measurement.
 # Format: {metric_name: {platform: [gpu_backend_1, gpu_backend_2]}}
 # First available GPU backend in the list wins.
 #
@@ -258,23 +265,30 @@ def _device_problem(backend: str):
 #          sign-based/accorr: Metal custom kernels win (sign() and circular
 #          correlation are not vectorizable; torch OOMs at ≥512ch for PLI/wPLI).
 #          No Metal kernels for einsum metrics (torch_mps dominates at all scales).
-#   CUDA — cuda_kernel first for all metrics: torch_cuda is faster at small/
-#          medium scale but OOMs at realistic_hd (512ch) due to large
-#          intermediate tensors. cuda_kernel computes pairwise without
-#          materializing the full output tensor.
+#   CUDA — einsum metrics: torch first. On the A100 (benchmarks/results/
+#          narval-a100.md) torch is faster than cuda_kernel at all nine sizes,
+#          16 to 512 channels and 10 x 256 to 200 x 2000 epochs x samples:
+#          PLV 2.8-5.5x, CCorr 3.3-4.6x, Coh and ImCoh 1.8-2.2x, EnvCorr
+#          2.0-3.4x, PowCorr 2.0-2.7x. It ran out of GPU memory at no size,
+#          and both are float64 and agree with numpy within 1.5e-15. The
+#          earlier note that torch runs out of memory at 512 channels was
+#          measured again and holds for wPLI only, not for these metrics.
+#          PLI, wPLI and ACCorr: cuda_kernel first. Torch is slower for PLI
+#          and wPLI beyond 16 channels, and for wPLI it ran out of the A100's
+#          40 GB at 512 channels; for ACCorr torch wins at four sizes of nine
+#          only.
 AUTO_PRIORITY = {
-    # einsum metrics — torch wins on MPS, cuda_kernel safe-first on CUDA
-    # (torch OOMs at ≥512ch on CUDA; cuda_kernel computes pairwise)
-    "plv": {"mps": ["torch"], "cuda": ["cuda_kernel", "torch"]},
-    "ccorr": {"mps": ["torch"], "cuda": ["cuda_kernel", "torch"]},
-    "coh": {"mps": ["torch"], "cuda": ["cuda_kernel", "torch"]},
-    "imcoh": {"mps": ["torch"], "cuda": ["cuda_kernel", "torch"]},
-    "envcorr": {"mps": ["torch"], "cuda": ["cuda_kernel", "torch"]},
-    "powcorr": {"mps": ["torch"], "cuda": ["cuda_kernel", "torch"]},
+    # einsum metrics — torch wins on MPS and on CUDA
+    "plv": {"mps": ["torch"], "cuda": ["torch", "cuda_kernel"]},
+    "ccorr": {"mps": ["torch"], "cuda": ["torch", "cuda_kernel"]},
+    "coh": {"mps": ["torch"], "cuda": ["torch", "cuda_kernel"]},
+    "imcoh": {"mps": ["torch"], "cuda": ["torch", "cuda_kernel"]},
+    "envcorr": {"mps": ["torch"], "cuda": ["torch", "cuda_kernel"]},
+    "powcorr": {"mps": ["torch"], "cuda": ["torch", "cuda_kernel"]},
     # sign-based — custom kernels beat torch on both platforms
     "pli": {"mps": ["metal", "torch"], "cuda": ["cuda_kernel", "torch"]},
     "wpli": {"mps": ["metal", "torch"], "cuda": ["cuda_kernel", "torch"]},
-    # accorr — Metal wins on MPS (circular correlation), cuda_kernel safe on CUDA
+    # accorr — custom kernels: Metal on MPS, cuda_kernel on CUDA
     "accorr": {"mps": ["metal", "torch"], "cuda": ["cuda_kernel", "torch"]},
 }
 
@@ -826,7 +840,8 @@ class BaseMetric(ABC):
             - ``None`` or ``'numpy'``: standard numpy, no acceleration
               (default).
             - ``'auto'``: best available backend, selected per-metric from
-              the ``AUTO_PRIORITY`` table (compiled from April 2026 benchmarks).
+              the ``AUTO_PRIORITY`` table (benchmarks in
+              ``benchmarks/results/``).
               See ``_resolve_auto`` for details.
             - ``'numba'``: JIT-compiled loops via numba. Falls back to numpy
               with a UserWarning if numba is not installed.
@@ -970,9 +985,10 @@ class BaseMetric(ABC):
         """
         Benchmark-driven backend selection, per metric and platform.
 
-        Uses the ``AUTO_PRIORITY`` table compiled from Mac M4 Max and
-        Narval A100 benchmarks of April 2026. Iterates the list of the metric for the
-        platform and returns the first available backend the metric
+        Uses the ``AUTO_PRIORITY`` table, compiled from Mac M4 Max and
+        Narval A100 benchmarks of April 2026 and measured again in December
+        2026 (``benchmarks/results/``). Iterates the list of the metric for
+        the platform and returns the first available backend the metric
         implements. An available
         backend the metric does not implement ends the search in numpy with
         a warning, unless the metric has no numpy implementation (see the

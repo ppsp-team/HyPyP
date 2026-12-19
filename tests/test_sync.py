@@ -20,6 +20,7 @@ from hypyp.sync.base import (
     NUMBA_AVAILABLE,
     TORCH_AVAILABLE,
     MPS_AVAILABLE,
+    CUDA_AVAILABLE,
     METAL_AVAILABLE,
 )
 from hypyp.sync.kernels import cuda_device_problem, metal_device_problem
@@ -1199,6 +1200,29 @@ class TestAutoDispatch:
             m = get_metric(metric_name, optimization="auto")
             assert m._backend == "metal", (
                 f"{metric_name} auto: expected metal, got {m._backend}"
+            )
+
+    @pytest.mark.skipif(
+        MPS_AVAILABLE or not CUDA_AVAILABLE, reason="torch sees no CUDA GPU"
+    )
+    def test_auto_einsum_prefers_torch_on_cuda(self):
+        """Einsum metrics should prefer torch on an NVIDIA GPU, which was
+        faster than the CUDA kernels at every size measured on an A100
+        (benchmarks/results/narval-a100.md)."""
+        for metric_name in ["plv", "ccorr", "coh", "imcoh", "envcorr", "powcorr"]:
+            m = get_metric(metric_name, optimization="auto")
+            assert m._backend == "torch" and m._device == "cuda", (
+                f"{metric_name} auto: expected torch/cuda, got {m._backend}/{m._device}"
+            )
+
+    @pytest.mark.skipif(MPS_AVAILABLE, reason="the Mac order applies on MPS")
+    @needs_cuda
+    def test_auto_sign_prefers_cuda_kernel_on_cuda(self):
+        """PLI/wPLI/ACCorr should prefer the CUDA kernels on an NVIDIA GPU."""
+        for metric_name in ["pli", "wpli", "accorr"]:
+            m = get_metric(metric_name, optimization="auto")
+            assert m._backend == "cuda_kernel", (
+                f"{metric_name} auto: expected cuda_kernel, got {m._backend}"
             )
 
     def test_list_selects_a_cpu_backend(self):
