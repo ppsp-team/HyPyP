@@ -72,6 +72,7 @@ import multiprocessing as mp
 import os
 import platform
 import shutil
+import signal
 import statistics
 import subprocess
 import sys
@@ -431,6 +432,30 @@ class Worker:
             self.proc.join()
         self.proc = None
 
+    def _lost(self, oom_before: dict, peak: int) -> "WorkerLost":
+        """
+        Describe a worker that died on its own.
+
+        The kernel's out-of-memory killer can stop a worker between two samples
+        of the watchdog, when the job reaches its cgroup limit faster than the
+        resident memory crosses the harness's own limit. A death by SIGKILL with
+        a new ``oom_kill`` event in the job's cgroups is therefore recorded as
+        ``host-memory``; any other death stays a ``crash``.
+        """
+        self.proc.join(5)
+        code = self.proc.exitcode
+        self.proc = None
+        oom_after = _cgroup_oom_kills()
+        new_kills = any(oom_after.get(k, 0) > v for k, v in oom_before.items())
+        if code == -signal.SIGKILL and new_kills:
+            return WorkerLost(
+                "host-memory",
+                "killed by the kernel out-of-memory killer at the job's memory "
+                f"limit (last sampled resident memory {peak / 2**30:.1f} GiB)",
+                peak,
+            )
+        return WorkerLost("crash", f"worker died (exit code {code})", peak)
+
     def _kill(self) -> None:
         self.proc.kill()
         self.proc.join()
@@ -457,6 +482,7 @@ class Worker:
             self.start()
         if message[0] == "call" and self.size is None:
             raise RuntimeError("no size loaded in the worker")
+        oom_before = _cgroup_oom_kills()
         self.conn.send(message)
         peak = 0
         t0 = time.monotonic()
@@ -465,15 +491,11 @@ class Worker:
                 try:
                     reply = self.conn.recv()
                 except EOFError:
-                    code = self.proc.exitcode if self.proc else None
-                    self._kill()
-                    raise WorkerLost("crash", f"worker died (exit code {code})")
+                    raise self._lost(oom_before, peak) from None
                 rss = _rss_bytes(self.proc.pid)
                 return reply, max(peak, rss or 0)
             if not self.proc.is_alive():
-                code = self.proc.exitcode
-                self.proc = None
-                raise WorkerLost("crash", f"worker died (exit code {code})")
+                raise self._lost(oom_before, peak)
             rss = _rss_bytes(self.proc.pid) or 0
             peak = max(peak, rss)
             if rss > self.memory_limit:
@@ -812,28 +834,74 @@ def _total_memory() -> Optional[int]:
         return None
 
 
+def _cgroup_v2_dirs() -> list[Path]:
+    """
+    The cgroup v2 directory of this process and all its ancestors.
+
+    A Slurm job sets its memory limit on the job's cgroup, while the process
+    runs in a nested step or task cgroup whose own ``memory.max`` is ``max``;
+    the limit that applies is the smallest one along the path to the root.
+    """
+    try:
+        lines = Path("/proc/self/cgroup").read_text().splitlines()
+    except OSError:
+        return []
+    rel = next(
+        (line.split("::", 1)[1] for line in lines if line.startswith("0::")), None
+    )
+    if rel is None:
+        return []
+    root = Path("/sys/fs/cgroup")
+    here = root / rel.lstrip("/")
+    dirs = []
+    while True:
+        dirs.append(here)
+        if here == root or root not in here.parents:
+            break
+        here = here.parent
+    return dirs
+
+
 def _cgroup_memory_limit() -> Optional[int]:
     """Memory limit of the cgroup this process runs in (a Slurm job), if any."""
-    for path in (
-        "/sys/fs/cgroup/memory.max",
-        "/sys/fs/cgroup/memory/memory.limit_in_bytes",
-    ):
-        p = Path(path)
-        if p.exists():
-            text = p.read_text().strip()
-            if text.isdigit() and int(text) < 2**60:
-                return int(text)
-    # cgroup v2 nested: read the own cgroup path
-    try:
-        rel = Path("/proc/self/cgroup").read_text().strip().split("::")[-1]
-        p = Path("/sys/fs/cgroup") / rel.lstrip("/") / "memory.max"
-        if p.exists():
-            text = p.read_text().strip()
-            if text.isdigit():
-                return int(text)
-    except Exception:
-        pass
+    limits = []
+    for d in _cgroup_v2_dirs():
+        try:
+            text = (d / "memory.max").read_text().strip()
+        except OSError:
+            continue
+        if text.isdigit():
+            limits.append(int(text))
+    if limits:
+        return min(limits)
+    # cgroup v1
+    p = Path("/sys/fs/cgroup/memory/memory.limit_in_bytes")
+    if p.exists():
+        text = p.read_text().strip()
+        if text.isdigit() and int(text) < 2**60:
+            return int(text)
     return None
+
+
+def _cgroup_oom_kills() -> dict[str, int]:
+    """
+    Count of processes killed by the kernel's out-of-memory killer, per cgroup.
+
+    Read from ``memory.events`` of this process's cgroup and its ancestors, so
+    that a worker killed because the job reached its limit can be told apart
+    from a worker that crashed. Empty when cgroup v2 is not available (macOS).
+    """
+    counts = {}
+    for d in _cgroup_v2_dirs():
+        try:
+            text = (d / "memory.events").read_text()
+        except OSError:
+            continue
+        for line in text.splitlines():
+            key, _, value = line.partition(" ")
+            if key == "oom_kill" and value.strip().isdigit():
+                counts[str(d)] = int(value)
+    return counts
 
 
 def environment_record(args, memory_limit: int) -> dict:
