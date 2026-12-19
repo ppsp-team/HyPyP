@@ -65,6 +65,10 @@ DEVICE_PROBLEMS = {
 
 VALID_NAMES = ("numpy", "numba", "torch", "metal", "cuda_kernel")
 
+#: Metrics whose GPU backend of choice is torch on both platforms; the other
+#: three (PLI, wPLI, ACCorr) prefer the Metal and CUDA kernels.
+EINSUM_METRICS = ("plv", "ccorr", "coh", "imcoh", "envcorr", "powcorr")
+
 
 @pytest.fixture
 def machine(monkeypatch):
@@ -293,11 +297,11 @@ def test_auto_with_bindings_but_no_usable_device(machine, name, problem):
     assert problem in messages[0]
 
 
-@pytest.mark.parametrize("mode", list(METRICS))
+@pytest.mark.parametrize("mode", ["pli", "wpli", "accorr"])
 def test_auto_moves_past_cuda_kernels_that_cannot_compile(machine, mode):
     """With torch on CUDA and CUDA headers missing, 'auto' uses torch on the
     GPU instead of selecting kernels that fail at the first computation, and
-    says why, since the kernels are what the table prefers (the default
+    says why for the metrics whose first choice is the kernels (the default
     state of a cluster where CUDA_PATH is not set)."""
     machine("cuda_no_headers_torch")
     backend, device, messages = _select(mode, optimization="auto")
@@ -307,6 +311,20 @@ def test_auto_moves_past_cuda_kernels_that_cannot_compile(machine, mode):
     assert f"'cuda_kernel': {NO_HEADERS}" in messages[0]
     assert "CUDA_PATH" in messages[0]
     assert "Using 'torch' instead" in messages[0]
+
+
+@pytest.mark.parametrize("mode", list(EINSUM_METRICS))
+def test_auto_prefers_torch_on_cuda_for_the_einsum_metrics(machine, mode):
+    """On CUDA, torch comes before the kernels for the six einsum metrics
+    (benchmarks/results/narval-a100.md), so kernels that cannot compile are
+    never reached and nothing is said; without torch the kernels are used,
+    also in silence, as Metal is on a Mac without torch."""
+    machine("cuda_no_headers_torch")
+    assert _select(mode, optimization="auto") == ("torch", "cuda", [])
+    machine("cuda")
+    assert _select(mode, optimization="auto") == ("torch", "cuda", [])
+    machine("cuda_no_torch")
+    assert _select(mode, optimization="auto") == ("cuda_kernel", "cuda", [])
 
 
 def test_auto_says_nothing_when_the_preferred_backend_runs(machine):
@@ -339,12 +357,14 @@ def test_auto_on_a_cpu_machine_keeps_its_warning(machine):
 @pytest.mark.parametrize("name", list(MACHINES))
 def test_default_auto_selection(machine, mode, name):
     """The AUTO_PRIORITY table and the fallbacks give the 0.6.2 selection,
-    except without torch, where the kernels are now reached (#304)."""
-    kernels_on_mac = mode in ("pli", "wpli", "accorr")
+    except without torch, where the kernels are now reached (#304), and on
+    CUDA, where torch comes first for the six einsum metrics (measured in
+    benchmarks/results/narval-a100.md)."""
+    kernels_first = mode not in EINSUM_METRICS
     expected = {
-        "mac": "metal" if kernels_on_mac else "torch",
-        "mac_no_torch": "metal" if kernels_on_mac else "numba",
-        "cuda": "cuda_kernel",
+        "mac": "metal" if kernels_first else "torch",
+        "mac_no_torch": "metal" if kernels_first else "numba",
+        "cuda": "cuda_kernel" if kernels_first else "torch",
         "cuda_no_torch": "cuda_kernel",
         "cpu": "numba",
         "cpu_torch": "numba",
