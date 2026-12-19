@@ -1,0 +1,226 @@
+{
+  "label": "narval-cpu",
+  "date_utc": "2026-12-19T02:34:03Z",
+  "hypyp_version": "0.6.2",
+  "hypyp_path": null,
+  "hypyp_commit": "5065ec9a2b3ca3a8e94008a949ac569c3a6f3063",
+  "python": "3.12.4",
+  "os": "Linux 5.14.0-741.29.1.el9_9.x86_64",
+  "machine": "x86_64",
+  "cpu_model": "AMD EPYC 7532 32-Core Processor",
+  "cpu_count_logical": 64,
+  "memory_total_gb": 251.35,
+  "memory_limit_gb": 51.2,
+  "timeout_s": 60.0,
+  "seed": 311,
+  "grid": [
+    [
+      "channels",
+      "ch16",
+      20,
+      16,
+      5,
+      1000
+    ],
+    [
+      "channels",
+      "ch64",
+      20,
+      64,
+      5,
+      1000
+    ],
+    [
+      "channels",
+      "ch128",
+      20,
+      128,
+      5,
+      1000
+    ],
+    [
+      "channels",
+      "ch256",
+      20,
+      256,
+      5,
+      1000
+    ],
+    [
+      "channels",
+      "ch512",
+      20,
+      512,
+      5,
+      1000
+    ],
+    [
+      "volume",
+      "vol10x256",
+      10,
+      128,
+      5,
+      256
+    ],
+    [
+      "volume",
+      "vol40x512",
+      40,
+      128,
+      5,
+      512
+    ],
+    [
+      "volume",
+      "vol100x1000",
+      100,
+      128,
+      5,
+      1000
+    ],
+    [
+      "volume",
+      "vol200x2000",
+      200,
+      128,
+      5,
+      2000
+    ]
+  ],
+  "versions": {
+    "hypyp": "0.6.2",
+    "numpy": "2.4.2+computecanada",
+    "scipy": "1.18.1+computecanada",
+    "numba": "0.65.1+computecanada",
+    "llvmlite": "0.47.0+computecanada",
+    "torch": "2.14.1+computecanada",
+    "cupy": "cupy 14.1.0+computecanada",
+    "pyobjc-framework-Metal": null
+  },
+  "thread_env": {
+    "OMP_NUM_THREADS": "16",
+    "MKL_NUM_THREADS": "16",
+    "NUMBA_NUM_THREADS": "16",
+    "NUMBA_THREADING_LAYER": null
+  },
+  "auto_priority": {
+    "plv": {
+      "mps": [
+        "torch"
+      ],
+      "cuda": [
+        "cuda_kernel",
+        "torch"
+      ]
+    },
+    "ccorr": {
+      "mps": [
+        "torch"
+      ],
+      "cuda": [
+        "cuda_kernel",
+        "torch"
+      ]
+    },
+    "coh": {
+      "mps": [
+        "torch"
+      ],
+      "cuda": [
+        "cuda_kernel",
+        "torch"
+      ]
+    },
+    "imcoh": {
+      "mps": [
+        "torch"
+      ],
+      "cuda": [
+        "cuda_kernel",
+        "torch"
+      ]
+    },
+    "envcorr": {
+      "mps": [
+        "torch"
+      ],
+      "cuda": [
+        "cuda_kernel",
+        "torch"
+      ]
+    },
+    "powcorr": {
+      "mps": [
+        "torch"
+      ],
+      "cuda": [
+        "cuda_kernel",
+        "torch"
+      ]
+    },
+    "pli": {
+      "mps": [
+        "metal",
+        "torch"
+      ],
+      "cuda": [
+        "cuda_kernel",
+        "torch"
+      ]
+    },
+    "wpli": {
+      "mps": [
+        "metal",
+        "torch"
+      ],
+      "cuda": [
+        "cuda_kernel",
+        "torch"
+      ]
+    },
+    "accorr": {
+      "mps": [
+        "metal",
+        "torch"
+      ],
+      "cuda": [
+        "cuda_kernel",
+        "torch"
+      ]
+    }
+  },
+  "capabilities": {
+    "torch": true,
+    "mps": false,
+    "cuda": false,
+    "numba": true,
+    "metal_bindings": false,
+    "cupy_bindings": true,
+    "metal_device_problem": "PyObjC Metal is not available",
+    "cuda_device_problem": "CuPy sees no usable GPU (CUDARuntimeError: cudaErrorInsufficientDriver: CUDA driver version is insufficient for CUDA runtime version)"
+  },
+  "gpu": null,
+  "numba_threading_layer_predicted_lock": false,
+  "numba_num_threads": 16,
+  "platform": "cpu",
+  "metrics": [
+    "plv",
+    "ccorr",
+    "coh",
+    "imcoh",
+    "envcorr",
+    "powcorr",
+    "pli",
+    "wpli",
+    "accorr"
+  ],
+  "backends": [
+    "numpy",
+    "numba",
+    "torch",
+    "metal",
+    "cuda_kernel",
+    "torch_circmean"
+  ],
+  "elapsed_s": 11719.8
+}

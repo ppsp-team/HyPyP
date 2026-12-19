@@ -1,0 +1,415 @@
+label,axis,size,n_epochs,n_channels,n_freq,n_samples,metric,backend,status,resolved_backend,device,n_calls,first_call_ms,median_ms,q1_ms,q3_ms,peak_rss_gb,reference,max_abs_diff,nan_mismatch,detail
+mac-m4max,channels,ch16,20,16,5,1000,plv,numpy,ok,numpy,cpu,30,80.9142,79.7793,79.6328,80.1254,0.575,,,,
+mac-m4max,channels,ch16,20,16,5,1000,plv,numba,ok,numba,cpu,30,552.1793,6.7815,6.7287,6.9506,0.575,numpy,2.220e-16,0,
+mac-m4max,channels,ch16,20,16,5,1000,plv,torch,ok,torch,mps,30,113.5377,3.0080,2.5018,3.9134,0.575,numpy,1.192e-07,0,
+mac-m4max,channels,ch16,20,16,5,1000,plv,metal,not-implemented,,,0,,,,,,,,,'plv' has no 'metal' implementation
+mac-m4max,channels,ch16,20,16,5,1000,plv,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch16,20,16,5,1000,ccorr,numpy,ok,numpy,cpu,30,61.8323,61.6444,61.3369,61.8031,0.586,,,,
+mac-m4max,channels,ch16,20,16,5,1000,ccorr,numba,ok,numba,cpu,30,27.8407,6.2281,6.1456,6.3128,0.586,numpy,5.655e-16,0,
+mac-m4max,channels,ch16,20,16,5,1000,ccorr,torch,ok,torch,mps,30,30.8965,3.0920,2.5986,3.5841,0.586,numpy,1.192e-07,0,
+mac-m4max,channels,ch16,20,16,5,1000,ccorr,metal,not-implemented,,,0,,,,,,,,,'ccorr' has no 'metal' implementation
+mac-m4max,channels,ch16,20,16,5,1000,ccorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch16,20,16,5,1000,ccorr,torch_circmean,ok,torch_circmean,mps,30,57.8343,56.0365,55.8158,56.2429,0.586,numpy,6.105e-09,0,
+mac-m4max,channels,ch16,20,16,5,1000,coh,numpy,ok,numpy,cpu,30,79.4796,79.5277,79.3753,79.6739,0.589,,,,
+mac-m4max,channels,ch16,20,16,5,1000,coh,numba,ok,numba,cpu,30,19.7252,1.7500,1.7218,1.7819,0.589,numpy,3.331e-16,0,
+mac-m4max,channels,ch16,20,16,5,1000,coh,torch,ok,torch,mps,30,25.4542,3.1016,2.4334,4.0796,0.589,numpy,1.788e-07,0,
+mac-m4max,channels,ch16,20,16,5,1000,coh,metal,not-implemented,,,0,,,,,,,,,'coh' has no 'metal' implementation
+mac-m4max,channels,ch16,20,16,5,1000,coh,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch16,20,16,5,1000,imcoh,numpy,ok,numpy,cpu,30,79.6002,79.4430,79.2775,79.6293,0.590,,,,
+mac-m4max,channels,ch16,20,16,5,1000,imcoh,numba,ok,numba,cpu,30,24.0190,1.6971,1.6694,1.7751,0.590,numpy,2.429e-17,0,
+mac-m4max,channels,ch16,20,16,5,1000,imcoh,torch,ok,torch,mps,30,22.1380,2.9752,2.5265,3.5743,0.590,numpy,1.181e-08,0,
+mac-m4max,channels,ch16,20,16,5,1000,imcoh,metal,not-implemented,,,0,,,,,,,,,'imcoh' has no 'metal' implementation
+mac-m4max,channels,ch16,20,16,5,1000,imcoh,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch16,20,16,5,1000,envcorr,numpy,ok,numpy,cpu,30,11.9173,11.8815,11.8146,11.9556,0.590,,,,
+mac-m4max,channels,ch16,20,16,5,1000,envcorr,numba,ok,numba,cpu,30,22.0359,3.9840,3.9497,4.0876,0.590,numpy,4.441e-16,0,
+mac-m4max,channels,ch16,20,16,5,1000,envcorr,torch,ok,torch,mps,30,22.0517,3.2006,2.1436,3.5979,0.590,numpy,5.630e-09,0,
+mac-m4max,channels,ch16,20,16,5,1000,envcorr,metal,not-implemented,,,0,,,,,,,,,'envcorr' has no 'metal' implementation
+mac-m4max,channels,ch16,20,16,5,1000,envcorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch16,20,16,5,1000,powcorr,numpy,ok,numpy,cpu,30,11.9857,12.0141,11.8964,12.0852,0.596,,,,
+mac-m4max,channels,ch16,20,16,5,1000,powcorr,numba,ok,numba,cpu,30,24.8740,4.1791,4.1356,4.2821,0.596,numpy,4.441e-16,0,
+mac-m4max,channels,ch16,20,16,5,1000,powcorr,torch,ok,torch,mps,30,30.8543,2.9803,2.3682,4.0434,0.596,numpy,1.192e-07,0,
+mac-m4max,channels,ch16,20,16,5,1000,powcorr,metal,not-implemented,,,0,,,,,,,,,'powcorr' has no 'metal' implementation
+mac-m4max,channels,ch16,20,16,5,1000,powcorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch16,20,16,5,1000,pli,numpy,ok,numpy,cpu,15,265.1054,205.7800,204.5276,206.9833,1.947,,,,
+mac-m4max,channels,ch16,20,16,5,1000,pli,numba,ok,numba,cpu,30,26.9908,6.6407,6.5222,6.9188,1.947,numpy,0.000e+00,0,
+mac-m4max,channels,ch16,20,16,5,1000,pli,torch,ok,torch,mps,30,38.1788,6.0393,5.6817,6.4951,1.935,numpy,6.118e-09,0,
+mac-m4max,channels,ch16,20,16,5,1000,pli,metal,ok,metal,mps,30,18.8556,2.6970,2.6227,2.8614,2.020,numpy,9.304e-09,0,
+mac-m4max,channels,ch16,20,16,5,1000,pli,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch16,20,16,5,1000,wpli,numpy,ok,numpy,cpu,22,132.8148,133.4095,132.6138,134.2958,1.941,,,,
+mac-m4max,channels,ch16,20,16,5,1000,wpli,numba,ok,numba,cpu,30,19.6962,1.6557,1.6230,1.6859,1.953,numpy,4.163e-17,0,
+mac-m4max,channels,ch16,20,16,5,1000,wpli,torch,ok,torch,mps,30,46.2555,8.7338,8.5969,8.8892,1.941,numpy,1.115e-08,0,
+mac-m4max,channels,ch16,20,16,5,1000,wpli,metal,ok,metal,mps,30,4.5250,2.7676,2.6025,2.8962,2.038,numpy,2.248e-08,0,
+mac-m4max,channels,ch16,20,16,5,1000,wpli,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch16,20,16,5,1000,accorr,numpy,ok,numpy,cpu,9,347.7601,352.1018,347.8894,360.0834,1.986,,,,
+mac-m4max,channels,ch16,20,16,5,1000,accorr,numba,ok,numba,cpu,15,223.8603,202.5061,202.1815,205.9077,1.968,numpy,5.551e-16,0,
+mac-m4max,channels,ch16,20,16,5,1000,accorr,torch,ok,torch,mps,30,52.2980,9.0666,8.7116,9.6252,1.968,numpy,2.384e-07,0,
+mac-m4max,channels,ch16,20,16,5,1000,accorr,metal,ok,metal,mps,30,18.0975,8.2091,8.0148,8.3863,2.040,numpy,3.576e-07,0,
+mac-m4max,channels,ch16,20,16,5,1000,accorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch64,20,64,5,1000,plv,numpy,ok,numpy,cpu,3,1215.7408,1205.3870,1202.6773,1217.2406,2.356,,,,
+mac-m4max,channels,ch64,20,64,5,1000,plv,numba,ok,numba,cpu,30,50.9820,53.6722,51.8568,55.4205,2.356,numpy,2.220e-16,0,
+mac-m4max,channels,ch64,20,64,5,1000,plv,torch,ok,torch,mps,30,34.9386,8.0111,7.7726,8.5094,2.356,numpy,1.192e-07,0,
+mac-m4max,channels,ch64,20,64,5,1000,plv,metal,not-implemented,,,0,,,,,,,,,'plv' has no 'metal' implementation
+mac-m4max,channels,ch64,20,64,5,1000,plv,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch64,20,64,5,1000,ccorr,numpy,ok,numpy,cpu,9,344.1625,335.5876,334.8944,336.2319,1.250,,,,
+mac-m4max,channels,ch64,20,64,5,1000,ccorr,numba,ok,numba,cpu,30,36.9169,38.8692,37.9123,41.1178,1.250,numpy,2.220e-16,0,
+mac-m4max,channels,ch64,20,64,5,1000,ccorr,torch,ok,torch,mps,30,38.2141,7.0312,6.9424,7.4847,1.250,numpy,3.576e-07,0,
+mac-m4max,channels,ch64,20,64,5,1000,ccorr,metal,not-implemented,,,0,,,,,,,,,'ccorr' has no 'metal' implementation
+mac-m4max,channels,ch64,20,64,5,1000,ccorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch64,20,64,5,1000,ccorr,torch_circmean,ok,torch_circmean,mps,13,253.2570,217.9438,217.7822,218.2640,1.250,numpy,3.576e-07,0,
+mac-m4max,channels,ch64,20,64,5,1000,coh,numpy,ok,numpy,cpu,3,1199.3770,1198.6815,1197.9945,1198.7007,1.257,,,,
+mac-m4max,channels,ch64,20,64,5,1000,coh,numba,ok,numba,cpu,30,18.6530,19.4779,18.5816,21.0738,1.257,numpy,4.441e-16,0,
+mac-m4max,channels,ch64,20,64,5,1000,coh,torch,ok,torch,mps,30,35.5463,7.6767,7.6292,8.2392,1.258,numpy,2.980e-07,0,
+mac-m4max,channels,ch64,20,64,5,1000,coh,metal,not-implemented,,,0,,,,,,,,,'coh' has no 'metal' implementation
+mac-m4max,channels,ch64,20,64,5,1000,coh,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch64,20,64,5,1000,imcoh,numpy,ok,numpy,cpu,3,1199.0981,1199.7818,1198.7377,1201.5424,0.852,,,,
+mac-m4max,channels,ch64,20,64,5,1000,imcoh,numba,ok,numba,cpu,30,17.7577,18.3858,17.8202,19.3190,0.852,numpy,4.163e-17,0,
+mac-m4max,channels,ch64,20,64,5,1000,imcoh,torch,ok,torch,mps,30,29.9524,7.2604,6.9251,7.5986,0.852,numpy,1.306e-08,0,
+mac-m4max,channels,ch64,20,64,5,1000,imcoh,metal,not-implemented,,,0,,,,,,,,,'imcoh' has no 'metal' implementation
+mac-m4max,channels,ch64,20,64,5,1000,imcoh,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch64,20,64,5,1000,envcorr,numpy,ok,numpy,cpu,22,137.9321,137.6649,137.4362,137.9405,0.852,,,,
+mac-m4max,channels,ch64,20,64,5,1000,envcorr,numba,ok,numba,cpu,30,27.5122,25.1859,25.0578,26.0420,0.852,numpy,4.441e-16,0,
+mac-m4max,channels,ch64,20,64,5,1000,envcorr,torch,ok,torch,mps,30,28.7358,6.6615,6.3510,7.0817,0.852,numpy,2.980e-07,0,
+mac-m4max,channels,ch64,20,64,5,1000,envcorr,metal,not-implemented,,,0,,,,,,,,,'envcorr' has no 'metal' implementation
+mac-m4max,channels,ch64,20,64,5,1000,envcorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch64,20,64,5,1000,powcorr,numpy,ok,numpy,cpu,22,139.1523,138.2802,137.9980,138.8369,0.856,,,,
+mac-m4max,channels,ch64,20,64,5,1000,powcorr,numba,ok,numba,cpu,30,25.4876,26.8134,25.9425,27.7088,0.856,numpy,4.441e-16,0,
+mac-m4max,channels,ch64,20,64,5,1000,powcorr,torch,ok,torch,mps,30,37.4290,7.1686,6.6802,7.3375,0.856,numpy,3.576e-07,0,
+mac-m4max,channels,ch64,20,64,5,1000,powcorr,metal,not-implemented,,,0,,,,,,,,,'powcorr' has no 'metal' implementation
+mac-m4max,channels,ch64,20,64,5,1000,powcorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch64,20,64,5,1000,pli,numpy,ok,numpy,cpu,3,4838.4716,4213.4230,4188.4453,4276.3083,22.169,,,,
+mac-m4max,channels,ch64,20,64,5,1000,pli,numba,ok,numba,cpu,29,104.9392,106.3092,104.4620,108.1293,10.014,numpy,0.000e+00,0,
+mac-m4max,channels,ch64,20,64,5,1000,pli,torch,ok,torch,mps,30,103.7418,64.4924,64.2907,64.5653,10.014,numpy,5.000e-05,0,
+mac-m4max,channels,ch64,20,64,5,1000,pli,metal,ok,metal,mps,30,12.8370,11.2019,11.1164,11.3083,10.112,numpy,1.065e-08,0,
+mac-m4max,channels,ch64,20,64,5,1000,pli,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch64,20,64,5,1000,wpli,numpy,ok,numpy,cpu,3,3105.1330,3094.6666,3084.6281,3096.5289,22.142,,,,
+mac-m4max,channels,ch64,20,64,5,1000,wpli,numba,ok,numba,cpu,30,19.9600,19.9548,18.4991,20.4447,10.066,numpy,6.245e-17,0,
+mac-m4max,channels,ch64,20,64,5,1000,wpli,torch,ok,torch,mps,27,122.1608,84.1527,84.0537,84.3469,10.017,numpy,1.041e-08,0,
+mac-m4max,channels,ch64,20,64,5,1000,wpli,metal,ok,metal,mps,30,13.0638,11.2212,11.0796,11.3694,10.116,numpy,2.956e-08,0,
+mac-m4max,channels,ch64,20,64,5,1000,wpli,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch64,20,64,5,1000,accorr,numpy,ok,numpy,cpu,3,5093.5372,5055.4042,5051.0941,5056.8748,10.238,,,,
+mac-m4max,channels,ch64,20,64,5,1000,accorr,numba,ok,numba,cpu,3,2812.4401,2810.8602,2810.4923,2818.9033,10.165,numpy,6.661e-16,0,
+mac-m4max,channels,ch64,20,64,5,1000,accorr,torch,ok,torch,mps,15,207.6292,95.1183,94.8127,95.2030,10.165,numpy,2.384e-07,0,
+mac-m4max,channels,ch64,20,64,5,1000,accorr,metal,ok,metal,mps,30,42.9269,31.5966,31.3918,31.8603,10.238,numpy,4.768e-07,0,
+mac-m4max,channels,ch64,20,64,5,1000,accorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch128,20,128,5,1000,plv,numpy,ok,numpy,cpu,3,4761.9943,4713.3036,4712.3064,4735.4460,1.600,,,,
+mac-m4max,channels,ch128,20,128,5,1000,plv,numba,ok,numba,cpu,19,161.8561,167.3020,165.7742,168.8335,1.600,numpy,2.220e-16,0,
+mac-m4max,channels,ch128,20,128,5,1000,plv,torch,ok,torch,mps,30,48.6119,15.9646,15.8350,16.2985,1.600,numpy,1.192e-07,0,
+mac-m4max,channels,ch128,20,128,5,1000,plv,metal,not-implemented,,,0,,,,,,,,,'plv' has no 'metal' implementation
+mac-m4max,channels,ch128,20,128,5,1000,plv,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch128,20,128,5,1000,ccorr,numpy,ok,numpy,cpu,4,928.3370,926.3198,923.5544,928.7890,1.603,,,,
+mac-m4max,channels,ch128,20,128,5,1000,ccorr,numba,ok,numba,cpu,26,114.5037,116.7264,115.6912,119.0355,1.603,numpy,7.529e-16,0,
+mac-m4max,channels,ch128,20,128,5,1000,ccorr,torch,ok,torch,mps,30,50.0545,14.8018,14.5155,14.9936,1.603,numpy,4.768e-07,0,
+mac-m4max,channels,ch128,20,128,5,1000,ccorr,metal,not-implemented,,,0,,,,,,,,,'ccorr' has no 'metal' implementation
+mac-m4max,channels,ch128,20,128,5,1000,ccorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch128,20,128,5,1000,ccorr,torch_circmean,ok,torch_circmean,mps,7,472.4707,454.2014,453.4310,456.5468,1.603,numpy,2.980e-07,0,
+mac-m4max,channels,ch128,20,128,5,1000,coh,numpy,ok,numpy,cpu,3,4741.4131,4709.2031,4708.0866,4715.6114,1.604,,,,
+mac-m4max,channels,ch128,20,128,5,1000,coh,numba,ok,numba,cpu,30,71.4507,72.9546,71.9362,74.3837,1.604,numpy,4.441e-16,0,
+mac-m4max,channels,ch128,20,128,5,1000,coh,torch,ok,torch,mps,30,50.4172,16.1833,16.0563,16.4115,1.604,numpy,2.980e-07,0,
+mac-m4max,channels,ch128,20,128,5,1000,coh,metal,not-implemented,,,0,,,,,,,,,'coh' has no 'metal' implementation
+mac-m4max,channels,ch128,20,128,5,1000,coh,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch128,20,128,5,1000,imcoh,numpy,ok,numpy,cpu,3,4721.5984,4707.8851,4706.8219,4707.9234,1.604,,,,
+mac-m4max,channels,ch128,20,128,5,1000,imcoh,numba,ok,numba,cpu,30,73.4622,68.4830,67.1498,69.4351,1.604,numpy,4.163e-17,0,
+mac-m4max,channels,ch128,20,128,5,1000,imcoh,torch,ok,torch,mps,30,43.7964,14.2227,13.9848,14.4429,1.604,numpy,1.381e-08,0,
+mac-m4max,channels,ch128,20,128,5,1000,imcoh,metal,not-implemented,,,0,,,,,,,,,'imcoh' has no 'metal' implementation
+mac-m4max,channels,ch128,20,128,5,1000,imcoh,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch128,20,128,5,1000,envcorr,numpy,ok,numpy,cpu,6,512.3723,510.9223,510.4361,511.0444,1.604,,,,
+mac-m4max,channels,ch128,20,128,5,1000,envcorr,numba,ok,numba,cpu,30,74.9368,77.4066,76.6280,78.6166,1.604,numpy,3.331e-16,0,
+mac-m4max,channels,ch128,20,128,5,1000,envcorr,torch,ok,torch,mps,30,39.6452,13.3309,12.9857,13.8798,1.604,numpy,3.576e-07,0,
+mac-m4max,channels,ch128,20,128,5,1000,envcorr,metal,not-implemented,,,0,,,,,,,,,'envcorr' has no 'metal' implementation
+mac-m4max,channels,ch128,20,128,5,1000,envcorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch128,20,128,5,1000,powcorr,numpy,ok,numpy,cpu,6,512.8803,511.9713,511.7746,512.5013,1.607,,,,
+mac-m4max,channels,ch128,20,128,5,1000,powcorr,numba,ok,numba,cpu,30,79.3021,79.3685,77.9413,80.6178,1.607,numpy,4.441e-16,0,
+mac-m4max,channels,ch128,20,128,5,1000,powcorr,torch,ok,torch,mps,30,52.5028,13.7198,13.3832,14.0726,1.607,numpy,3.576e-07,0,
+mac-m4max,channels,ch128,20,128,5,1000,powcorr,metal,not-implemented,,,0,,,,,,,,,'powcorr' has no 'metal' implementation
+mac-m4max,channels,ch128,20,128,5,1000,powcorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch128,20,128,5,1000,pli,numpy,timeout,numpy,cpu,0,,,,,40.142,,,,one call took over 60 s
+mac-m4max,channels,ch128,20,128,5,1000,pli,numba,ok,numba,cpu,8,575.0487,416.6912,413.1427,420.4658,1.195,,,,
+mac-m4max,channels,ch128,20,128,5,1000,pli,torch,ok,torch,mps,12,322.9588,256.2854,255.7412,256.5733,1.094,numba,1.000e-04,0,
+mac-m4max,channels,ch128,20,128,5,1000,pli,metal,ok,metal,mps,30,37.1062,28.6484,28.3422,28.8132,1.195,numba,1.000e-04,0,
+mac-m4max,channels,ch128,20,128,5,1000,pli,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch128,20,128,5,1000,wpli,numpy,timeout,numpy,cpu,0,,,,,42.984,,,,one call took over 60 s
+mac-m4max,channels,ch128,20,128,5,1000,wpli,numba,ok,numba,cpu,30,225.6135,69.8185,69.2395,71.5454,1.199,,,,
+mac-m4max,channels,ch128,20,128,5,1000,wpli,torch,ok,torch,mps,9,406.4001,317.9153,317.3262,318.0830,1.097,numba,1.235e-08,0,
+mac-m4max,channels,ch128,20,128,5,1000,wpli,metal,ok,metal,mps,30,40.3117,28.7079,28.4246,28.8362,1.199,numba,3.303e-08,0,
+mac-m4max,channels,ch128,20,128,5,1000,wpli,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch128,20,128,5,1000,accorr,numpy,ok,numpy,cpu,3,20377.0782,20019.1644,19993.8354,20034.3906,1.768,,,,
+mac-m4max,channels,ch128,20,128,5,1000,accorr,numba,ok,numba,cpu,3,11030.4658,10932.5040,10905.7096,10963.8049,1.746,numpy,6.661e-16,0,
+mac-m4max,channels,ch128,20,128,5,1000,accorr,torch,ok,torch,mps,3,1130.0833,1044.7560,1043.0581,1044.7680,1.623,numpy,2.384e-07,0,
+mac-m4max,channels,ch128,20,128,5,1000,accorr,metal,ok,metal,mps,30,72.6441,71.1803,70.5833,71.4790,1.772,numpy,3.576e-07,0,
+mac-m4max,channels,ch128,20,128,5,1000,accorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch256,20,256,5,1000,plv,numpy,ok,numpy,cpu,3,19004.5083,18789.5276,18786.2482,18880.7767,2.862,,,,
+mac-m4max,channels,ch256,20,256,5,1000,plv,numba,ok,numba,cpu,6,589.6546,584.0916,583.0913,586.1304,2.861,numpy,2.220e-16,0,
+mac-m4max,channels,ch256,20,256,5,1000,plv,torch,ok,torch,mps,30,75.0561,38.7260,38.5088,38.9798,2.862,numpy,1.192e-07,0,
+mac-m4max,channels,ch256,20,256,5,1000,plv,metal,not-implemented,,,0,,,,,,,,,'plv' has no 'metal' implementation
+mac-m4max,channels,ch256,20,256,5,1000,plv,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch256,20,256,5,1000,ccorr,numpy,ok,numpy,cpu,3,2828.2323,2814.9623,2809.9137,2821.1463,2.802,,,,
+mac-m4max,channels,ch256,20,256,5,1000,ccorr,numba,ok,numba,cpu,8,383.3633,380.3839,379.4860,380.7934,2.802,numpy,4.129e-16,0,
+mac-m4max,channels,ch256,20,256,5,1000,ccorr,torch,ok,torch,mps,30,74.0332,33.9316,33.3479,34.8581,2.802,numpy,3.576e-07,0,
+mac-m4max,channels,ch256,20,256,5,1000,ccorr,metal,not-implemented,,,0,,,,,,,,,'ccorr' has no 'metal' implementation
+mac-m4max,channels,ch256,20,256,5,1000,ccorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch256,20,256,5,1000,ccorr,torch_circmean,ok,torch_circmean,mps,4,943.3281,926.8938,924.2343,930.4161,2.802,numpy,3.576e-07,0,
+mac-m4max,channels,ch256,20,256,5,1000,coh,numpy,ok,numpy,cpu,3,18976.4720,18783.6327,18775.9746,18795.8436,2.705,,,,
+mac-m4max,channels,ch256,20,256,5,1000,coh,numba,ok,numba,cpu,11,276.6469,276.4650,274.6004,279.1695,2.254,numpy,5.551e-16,0,
+mac-m4max,channels,ch256,20,256,5,1000,coh,torch,ok,torch,mps,30,76.4635,39.0682,38.9200,39.2924,2.254,numpy,2.980e-07,0,
+mac-m4max,channels,ch256,20,256,5,1000,coh,metal,not-implemented,,,0,,,,,,,,,'coh' has no 'metal' implementation
+mac-m4max,channels,ch256,20,256,5,1000,coh,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch256,20,256,5,1000,imcoh,numpy,ok,numpy,cpu,3,18775.1625,18760.9155,18759.7754,18763.4228,2.254,,,,
+mac-m4max,channels,ch256,20,256,5,1000,imcoh,numba,ok,numba,cpu,12,258.1804,262.4277,258.4849,264.1355,2.254,numpy,4.163e-17,0,
+mac-m4max,channels,ch256,20,256,5,1000,imcoh,torch,ok,torch,mps,30,70.4300,33.5886,33.1171,34.5021,2.254,numpy,1.642e-08,0,
+mac-m4max,channels,ch256,20,256,5,1000,imcoh,metal,not-implemented,,,0,,,,,,,,,'imcoh' has no 'metal' implementation
+mac-m4max,channels,ch256,20,256,5,1000,imcoh,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch256,20,256,5,1000,envcorr,numpy,ok,numpy,cpu,3,1971.8942,1971.2020,1970.1994,1971.3520,2.255,,,,
+mac-m4max,channels,ch256,20,256,5,1000,envcorr,numba,ok,numba,cpu,12,265.2338,253.1292,251.5111,257.0042,2.255,numpy,4.441e-16,0,
+mac-m4max,channels,ch256,20,256,5,1000,envcorr,torch,ok,torch,mps,30,61.4389,31.9029,31.2250,33.1522,2.255,numpy,4.768e-07,0,
+mac-m4max,channels,ch256,20,256,5,1000,envcorr,metal,not-implemented,,,0,,,,,,,,,'envcorr' has no 'metal' implementation
+mac-m4max,channels,ch256,20,256,5,1000,envcorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch256,20,256,5,1000,powcorr,numpy,ok,numpy,cpu,3,1979.8826,1979.6748,1976.4609,1981.8653,2.259,,,,
+mac-m4max,channels,ch256,20,256,5,1000,powcorr,numba,ok,numba,cpu,12,257.9445,259.6749,257.1183,261.4141,2.259,numpy,4.441e-16,0,
+mac-m4max,channels,ch256,20,256,5,1000,powcorr,torch,ok,torch,mps,30,74.2903,32.6619,31.5421,33.8660,2.259,numpy,2.980e-07,0,
+mac-m4max,channels,ch256,20,256,5,1000,powcorr,metal,not-implemented,,,0,,,,,,,,,'powcorr' has no 'metal' implementation
+mac-m4max,channels,ch256,20,256,5,1000,powcorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch256,20,256,5,1000,pli,numpy,not-run,,,0,,,,,,,,,timed out at a smaller size of this axis
+mac-m4max,channels,ch256,20,256,5,1000,pli,numba,ok,numba,cpu,3,1648.1274,1657.4021,1654.2814,1659.9348,2.477,,,,
+mac-m4max,channels,ch256,20,256,5,1000,pli,torch,ok,torch,mps,3,1029.2115,996.1090,995.4504,997.7457,2.262,numba,1.000e-04,0,
+mac-m4max,channels,ch256,20,256,5,1000,pli,metal,ok,metal,mps,30,88.3008,83.8365,83.3011,84.1274,2.477,numba,1.000e-04,0,
+mac-m4max,channels,ch256,20,256,5,1000,pli,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch256,20,256,5,1000,wpli,numpy,not-run,,,0,,,,,,,,,timed out at a smaller size of this axis
+mac-m4max,channels,ch256,20,256,5,1000,wpli,numba,ok,numba,cpu,11,269.6451,276.3388,273.1780,280.1819,2.168,,,,
+mac-m4max,channels,ch256,20,256,5,1000,wpli,torch,ok,torch,mps,3,1331.3200,1240.4207,1240.3847,1240.8583,1.953,numba,1.395e-08,0,
+mac-m4max,channels,ch256,20,256,5,1000,wpli,metal,ok,metal,mps,26,85.7262,83.9580,83.7678,84.6790,2.168,numba,3.256e-08,0,
+mac-m4max,channels,ch256,20,256,5,1000,wpli,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch256,20,256,5,1000,accorr,numpy,timeout,numpy,cpu,0,,,,,2.867,,,,one call took over 60 s
+mac-m4max,channels,ch256,20,256,5,1000,accorr,numba,ok,numba,cpu,3,43995.0627,44078.1037,44073.1108,44103.5647,3.719,,,,
+mac-m4max,channels,ch256,20,256,5,1000,accorr,torch,ok,torch,mps,3,4444.4536,4240.9564,4234.7751,4248.0654,3.419,numba,2.384e-07,0,
+mac-m4max,channels,ch256,20,256,5,1000,accorr,metal,ok,metal,mps,17,180.0844,176.0141,175.5629,176.4787,4.002,numba,4.768e-07,0,
+mac-m4max,channels,ch256,20,256,5,1000,accorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch512,20,512,5,1000,plv,numpy,timeout,numpy,cpu,0,,,,,5.673,,,,one call took over 60 s
+mac-m4max,channels,ch512,20,512,5,1000,plv,numba,ok,numba,cpu,3,2317.9325,2178.1493,2173.0528,2194.8172,3.801,,,,
+mac-m4max,channels,ch512,20,512,5,1000,plv,torch,ok,torch,mps,19,193.4107,100.7037,100.4840,101.5198,3.801,numba,1.192e-07,0,
+mac-m4max,channels,ch512,20,512,5,1000,plv,metal,not-implemented,,,0,,,,,,,,,'plv' has no 'metal' implementation
+mac-m4max,channels,ch512,20,512,5,1000,plv,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch512,20,512,5,1000,ccorr,numpy,ok,numpy,cpu,3,10349.9865,9919.0824,9809.1273,9921.0080,4.383,,,,
+mac-m4max,channels,ch512,20,512,5,1000,ccorr,numba,ok,numba,cpu,3,1345.7842,1329.0175,1326.6730,1337.9523,4.578,numpy,4.472e-15,0,
+mac-m4max,channels,ch512,20,512,5,1000,ccorr,torch,ok,torch,mps,22,146.5765,82.6235,82.0662,82.9196,4.578,numpy,3.576e-07,0,
+mac-m4max,channels,ch512,20,512,5,1000,ccorr,metal,not-implemented,,,0,,,,,,,,,'ccorr' has no 'metal' implementation
+mac-m4max,channels,ch512,20,512,5,1000,ccorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch512,20,512,5,1000,ccorr,torch_circmean,ok,torch_circmean,mps,3,1942.2968,1916.2975,1916.1079,1920.5693,4.578,numpy,3.576e-07,0,
+mac-m4max,channels,ch512,20,512,5,1000,coh,numpy,timeout,numpy,cpu,0,,,,,4.578,,,,one call took over 60 s
+mac-m4max,channels,ch512,20,512,5,1000,coh,numba,ok,numba,cpu,3,1191.2409,1075.9705,1069.2003,1077.4756,3.041,,,,
+mac-m4max,channels,ch512,20,512,5,1000,coh,torch,ok,torch,mps,19,199.0508,102.2933,101.5785,102.4496,3.041,numba,2.980e-07,0,
+mac-m4max,channels,ch512,20,512,5,1000,coh,metal,not-implemented,,,0,,,,,,,,,'coh' has no 'metal' implementation
+mac-m4max,channels,ch512,20,512,5,1000,coh,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch512,20,512,5,1000,imcoh,numpy,timeout,numpy,cpu,0,,,,,3.432,,,,one call took over 60 s
+mac-m4max,channels,ch512,20,512,5,1000,imcoh,numba,ok,numba,cpu,3,1237.1619,1109.8464,1109.2666,1113.3439,3.040,,,,
+mac-m4max,channels,ch512,20,512,5,1000,imcoh,torch,ok,torch,mps,22,169.3233,84.3585,84.2042,85.1729,3.041,numba,1.683e-08,0,
+mac-m4max,channels,ch512,20,512,5,1000,imcoh,metal,not-implemented,,,0,,,,,,,,,'imcoh' has no 'metal' implementation
+mac-m4max,channels,ch512,20,512,5,1000,imcoh,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch512,20,512,5,1000,envcorr,numpy,ok,numpy,cpu,3,8544.9931,8082.3335,8026.3211,8085.2840,3.620,,,,
+mac-m4max,channels,ch512,20,512,5,1000,envcorr,numba,ok,numba,cpu,4,969.2783,963.4830,945.5599,974.7335,3.620,numpy,5.551e-16,0,
+mac-m4max,channels,ch512,20,512,5,1000,envcorr,torch,ok,torch,mps,26,117.2408,75.5096,75.3956,75.9203,3.620,numpy,4.768e-07,0,
+mac-m4max,channels,ch512,20,512,5,1000,envcorr,metal,not-implemented,,,0,,,,,,,,,'envcorr' has no 'metal' implementation
+mac-m4max,channels,ch512,20,512,5,1000,envcorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch512,20,512,5,1000,powcorr,numpy,ok,numpy,cpu,3,8000.3375,7916.4076,7912.4563,7958.6142,3.626,,,,
+mac-m4max,channels,ch512,20,512,5,1000,powcorr,numba,ok,numba,cpu,4,967.1019,978.5947,970.2852,987.8053,3.626,numpy,4.441e-16,0,
+mac-m4max,channels,ch512,20,512,5,1000,powcorr,torch,ok,torch,mps,28,112.2076,75.7694,75.5777,76.0988,3.626,numpy,3.576e-07,0,
+mac-m4max,channels,ch512,20,512,5,1000,powcorr,metal,not-implemented,,,0,,,,,,,,,'powcorr' has no 'metal' implementation
+mac-m4max,channels,ch512,20,512,5,1000,powcorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch512,20,512,5,1000,pli,numpy,not-run,,,0,,,,,,,,,timed out at a smaller size of this axis
+mac-m4max,channels,ch512,20,512,5,1000,pli,numba,ok,numba,cpu,3,6999.7760,7088.5675,7061.8540,7180.1646,3.645,,,,
+mac-m4max,channels,ch512,20,512,5,1000,pli,torch,ok,torch,mps,3,3967.7551,3947.1338,3934.8054,3955.5524,3.645,numba,1.000e-04,0,
+mac-m4max,channels,ch512,20,512,5,1000,pli,metal,ok,metal,mps,12,282.7115,262.8385,261.7945,263.5087,4.125,numba,1.000e-04,0,
+mac-m4max,channels,ch512,20,512,5,1000,pli,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch512,20,512,5,1000,wpli,numpy,not-run,,,0,,,,,,,,,timed out at a smaller size of this axis
+mac-m4max,channels,ch512,20,512,5,1000,wpli,numba,ok,numba,cpu,3,1167.1075,1146.7646,1139.0073,1151.1136,3.563,,,,
+mac-m4max,channels,ch512,20,512,5,1000,wpli,torch,ok,torch,mps,3,5141.3248,4764.7069,4762.4877,4765.3563,3.083,numba,1.355e-08,0,
+mac-m4max,channels,ch512,20,512,5,1000,wpli,metal,ok,metal,mps,11,264.9482,263.3752,262.0059,263.6505,3.563,numba,3.885e-08,0,
+mac-m4max,channels,ch512,20,512,5,1000,wpli,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,channels,ch512,20,512,5,1000,accorr,numpy,not-run,,,0,,,,,,,,,timed out at a smaller size of this axis
+mac-m4max,channels,ch512,20,512,5,1000,accorr,numba,timeout,numba,cpu,0,,,,,3.846,,,,one call took over 60 s
+mac-m4max,channels,ch512,20,512,5,1000,accorr,torch,ok,torch,mps,3,16836.3026,16799.7237,16654.6038,16859.0945,5.491,,,,
+mac-m4max,channels,ch512,20,512,5,1000,accorr,metal,ok,metal,mps,7,472.2404,453.2830,451.6769,454.9164,6.673,,,,
+mac-m4max,channels,ch512,20,512,5,1000,accorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol10x256,10,128,5,256,plv,numpy,ok,numpy,cpu,6,506.2512,498.5895,497.7834,499.4230,5.487,,,,
+mac-m4max,volume,vol10x256,10,128,5,256,plv,numba,ok,numba,cpu,30,161.3703,19.7603,19.7244,19.8030,5.487,numpy,2.220e-16,0,
+mac-m4max,volume,vol10x256,10,128,5,256,plv,torch,ok,torch,mps,30,105.0214,4.3178,4.0143,4.9272,5.487,numpy,1.192e-07,0,
+mac-m4max,volume,vol10x256,10,128,5,256,plv,metal,not-implemented,,,0,,,,,,,,,'plv' has no 'metal' implementation
+mac-m4max,volume,vol10x256,10,128,5,256,plv,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol10x256,10,128,5,256,ccorr,numpy,ok,numpy,cpu,29,105.0730,103.2424,103.0328,103.6915,5.491,,,,
+mac-m4max,volume,vol10x256,10,128,5,256,ccorr,numba,ok,numba,cpu,30,18.4704,15.2039,15.1660,15.2462,5.491,numpy,4.025e-16,0,
+mac-m4max,volume,vol10x256,10,128,5,256,ccorr,torch,ok,torch,mps,30,111.8395,4.5448,3.8100,5.4314,5.491,numpy,3.576e-07,0,
+mac-m4max,volume,vol10x256,10,128,5,256,ccorr,metal,not-implemented,,,0,,,,,,,,,'ccorr' has no 'metal' implementation
+mac-m4max,volume,vol10x256,10,128,5,256,ccorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol10x256,10,128,5,256,ccorr,torch_circmean,ok,torch_circmean,mps,30,66.0243,62.1391,61.8023,62.4471,5.491,numpy,2.384e-07,0,
+mac-m4max,volume,vol10x256,10,128,5,256,coh,numpy,ok,numpy,cpu,7,496.6684,492.1488,491.2267,492.5425,4.162,,,,
+mac-m4max,volume,vol10x256,10,128,5,256,coh,numba,ok,numba,cpu,30,11.7862,8.9207,8.8935,8.9559,4.162,numpy,4.441e-16,0,
+mac-m4max,volume,vol10x256,10,128,5,256,coh,torch,ok,torch,mps,30,28.1262,4.5549,4.3349,4.7972,4.162,numpy,2.384e-07,0,
+mac-m4max,volume,vol10x256,10,128,5,256,coh,metal,not-implemented,,,0,,,,,,,,,'coh' has no 'metal' implementation
+mac-m4max,volume,vol10x256,10,128,5,256,coh,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol10x256,10,128,5,256,imcoh,numpy,ok,numpy,cpu,7,492.1945,488.7749,488.1377,489.0498,4.163,,,,
+mac-m4max,volume,vol10x256,10,128,5,256,imcoh,numba,ok,numba,cpu,30,11.0955,7.9296,7.8963,7.9632,4.163,numpy,6.245e-17,0,
+mac-m4max,volume,vol10x256,10,128,5,256,imcoh,torch,ok,torch,mps,30,24.6742,4.4682,3.6787,5.2660,4.163,numpy,2.113e-08,0,
+mac-m4max,volume,vol10x256,10,128,5,256,imcoh,metal,not-implemented,,,0,,,,,,,,,'imcoh' has no 'metal' implementation
+mac-m4max,volume,vol10x256,10,128,5,256,imcoh,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol10x256,10,128,5,256,envcorr,numpy,ok,numpy,cpu,30,48.9705,47.6425,47.3264,47.8491,3.296,,,,
+mac-m4max,volume,vol10x256,10,128,5,256,envcorr,numba,ok,numba,cpu,30,11.4992,8.7831,8.7499,8.8111,3.296,numpy,4.441e-16,0,
+mac-m4max,volume,vol10x256,10,128,5,256,envcorr,torch,ok,torch,mps,30,25.3009,4.0516,3.6014,4.8934,3.296,numpy,2.980e-07,0,
+mac-m4max,volume,vol10x256,10,128,5,256,envcorr,metal,not-implemented,,,0,,,,,,,,,'envcorr' has no 'metal' implementation
+mac-m4max,volume,vol10x256,10,128,5,256,envcorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol10x256,10,128,5,256,powcorr,numpy,ok,numpy,cpu,30,48.6491,47.6517,47.3662,47.9748,3.301,,,,
+mac-m4max,volume,vol10x256,10,128,5,256,powcorr,numba,ok,numba,cpu,30,11.9145,8.9440,8.9191,8.9901,3.301,numpy,2.220e-16,0,
+mac-m4max,volume,vol10x256,10,128,5,256,powcorr,torch,ok,torch,mps,30,30.9610,4.2967,3.6207,5.2092,3.301,numpy,2.980e-07,0,
+mac-m4max,volume,vol10x256,10,128,5,256,powcorr,metal,not-implemented,,,0,,,,,,,,,'powcorr' has no 'metal' implementation
+mac-m4max,volume,vol10x256,10,128,5,256,powcorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol10x256,10,128,5,256,pli,numpy,ok,numpy,cpu,3,2532.6827,1865.5440,1862.1402,1866.3512,14.256,,,,
+mac-m4max,volume,vol10x256,10,128,5,256,pli,numba,ok,numba,cpu,30,57.3661,54.5168,54.3688,54.9734,14.256,numpy,0.000e+00,0,
+mac-m4max,volume,vol10x256,10,128,5,256,pli,torch,ok,torch,mps,30,73.1529,36.6144,36.4607,36.7686,14.241,numpy,3.906e-04,0,
+mac-m4max,volume,vol10x256,10,128,5,256,pli,metal,ok,metal,mps,30,8.5424,5.0659,4.9873,5.2058,14.302,numpy,7.812e-04,0,
+mac-m4max,volume,vol10x256,10,128,5,256,pli,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol10x256,10,128,5,256,wpli,numpy,ok,numpy,cpu,3,1189.4216,1190.3535,1187.5338,1275.0379,14.261,,,,
+mac-m4max,volume,vol10x256,10,128,5,256,wpli,numba,ok,numba,cpu,30,11.2106,8.4025,8.3607,8.4693,14.261,numpy,1.110e-16,0,
+mac-m4max,volume,vol10x256,10,128,5,256,wpli,torch,ok,torch,mps,30,86.0106,43.3012,43.2179,43.3910,14.246,numpy,2.145e-08,0,
+mac-m4max,volume,vol10x256,10,128,5,256,wpli,metal,ok,metal,mps,30,7.1465,5.0491,4.9958,5.0894,14.307,numpy,4.978e-08,0,
+mac-m4max,volume,vol10x256,10,128,5,256,wpli,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol10x256,10,128,5,256,accorr,numpy,ok,numpy,cpu,3,2480.2845,2459.7640,2457.5954,2461.1907,14.301,,,,
+mac-m4max,volume,vol10x256,10,128,5,256,accorr,numba,ok,numba,cpu,3,1204.8183,1197.4570,1195.5861,1200.1679,14.279,numpy,6.661e-16,0,
+mac-m4max,volume,vol10x256,10,128,5,256,accorr,torch,ok,torch,mps,29,106.1050,48.5337,48.4596,48.6084,14.279,numpy,2.384e-07,0,
+mac-m4max,volume,vol10x256,10,128,5,256,accorr,metal,ok,metal,mps,30,16.1499,10.9481,10.8158,11.0985,14.301,numpy,2.980e-07,0,
+mac-m4max,volume,vol10x256,10,128,5,256,accorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol40x512,40,128,5,512,plv,numpy,ok,numpy,cpu,3,4631.3222,4642.5875,4600.7065,4663.3518,4.221,,,,
+mac-m4max,volume,vol40x512,40,128,5,512,plv,numba,ok,numba,cpu,21,150.2317,145.9585,144.0082,147.8372,4.221,numpy,2.220e-16,0,
+mac-m4max,volume,vol40x512,40,128,5,512,plv,torch,ok,torch,mps,30,52.2978,20.0834,19.8680,20.2632,4.221,numpy,1.192e-07,0,
+mac-m4max,volume,vol40x512,40,128,5,512,plv,metal,not-implemented,,,0,,,,,,,,,'plv' has no 'metal' implementation
+mac-m4max,volume,vol40x512,40,128,5,512,plv,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol40x512,40,128,5,512,ccorr,numpy,ok,numpy,cpu,4,893.5069,880.0726,878.0787,882.3893,4.322,,,,
+mac-m4max,volume,vol40x512,40,128,5,512,ccorr,numba,ok,numba,cpu,29,105.5885,109.6927,107.6182,110.4380,4.322,numpy,2.220e-16,0,
+mac-m4max,volume,vol40x512,40,128,5,512,ccorr,torch,ok,torch,mps,30,101.4118,18.2684,18.1153,18.7065,4.322,numpy,1.788e-07,0,
+mac-m4max,volume,vol40x512,40,128,5,512,ccorr,metal,not-implemented,,,0,,,,,,,,,'ccorr' has no 'metal' implementation
+mac-m4max,volume,vol40x512,40,128,5,512,ccorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol40x512,40,128,5,512,ccorr,torch_circmean,ok,torch_circmean,mps,6,498.7190,482.0098,481.2875,482.3614,4.322,numpy,1.192e-07,0,
+mac-m4max,volume,vol40x512,40,128,5,512,coh,numpy,ok,numpy,cpu,3,4715.9262,4627.6999,4620.7540,4641.4698,4.322,,,,
+mac-m4max,volume,vol40x512,40,128,5,512,coh,numba,ok,numba,cpu,30,64.8369,62.2380,61.4280,64.2847,4.322,numpy,2.220e-16,0,
+mac-m4max,volume,vol40x512,40,128,5,512,coh,torch,ok,torch,mps,30,53.5208,20.2892,20.0462,20.4560,4.322,numpy,1.192e-07,0,
+mac-m4max,volume,vol40x512,40,128,5,512,coh,metal,not-implemented,,,0,,,,,,,,,'coh' has no 'metal' implementation
+mac-m4max,volume,vol40x512,40,128,5,512,coh,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol40x512,40,128,5,512,imcoh,numpy,ok,numpy,cpu,3,4638.8389,4585.9945,4580.4942,4591.6986,4.322,,,,
+mac-m4max,volume,vol40x512,40,128,5,512,imcoh,numba,ok,numba,cpu,30,57.3641,58.0910,57.0373,59.3995,4.322,numpy,3.816e-17,0,
+mac-m4max,volume,vol40x512,40,128,5,512,imcoh,torch,ok,torch,mps,30,45.8013,17.8750,17.7745,18.0776,4.322,numpy,1.322e-08,0,
+mac-m4max,volume,vol40x512,40,128,5,512,imcoh,metal,not-implemented,,,0,,,,,,,,,'imcoh' has no 'metal' implementation
+mac-m4max,volume,vol40x512,40,128,5,512,imcoh,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol40x512,40,128,5,512,envcorr,numpy,ok,numpy,cpu,7,444.8541,438.7745,438.5904,439.6780,4.323,,,,
+mac-m4max,volume,vol40x512,40,128,5,512,envcorr,numba,ok,numba,cpu,30,70.0796,69.7059,69.3937,70.0828,4.323,numpy,2.220e-16,0,
+mac-m4max,volume,vol40x512,40,128,5,512,envcorr,torch,ok,torch,mps,30,44.2505,16.9827,16.6867,17.2232,4.323,numpy,1.788e-07,0,
+mac-m4max,volume,vol40x512,40,128,5,512,envcorr,metal,not-implemented,,,0,,,,,,,,,'envcorr' has no 'metal' implementation
+mac-m4max,volume,vol40x512,40,128,5,512,envcorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol40x512,40,128,5,512,powcorr,numpy,ok,numpy,cpu,7,442.4340,442.7526,442.0635,442.9651,4.326,,,,
+mac-m4max,volume,vol40x512,40,128,5,512,powcorr,numba,ok,numba,cpu,30,71.7088,71.3801,70.7306,71.8578,4.326,numpy,2.220e-16,0,
+mac-m4max,volume,vol40x512,40,128,5,512,powcorr,torch,ok,torch,mps,30,50.3857,17.4700,17.2145,17.8702,4.326,numpy,1.192e-07,0,
+mac-m4max,volume,vol40x512,40,128,5,512,powcorr,metal,not-implemented,,,0,,,,,,,,,'powcorr' has no 'metal' implementation
+mac-m4max,volume,vol40x512,40,128,5,512,powcorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol40x512,40,128,5,512,pli,numpy,timeout,numpy,cpu,0,,,,,43.905,,,,one call took over 60 s
+mac-m4max,volume,vol40x512,40,128,5,512,pli,numba,ok,numba,cpu,9,911.0931,349.0765,346.6837,354.6744,1.261,,,,
+mac-m4max,volume,vol40x512,40,128,5,512,pli,torch,ok,torch,mps,11,369.9953,262.3174,262.1307,262.7676,1.152,numba,4.883e-05,0,
+mac-m4max,volume,vol40x512,40,128,5,512,pli,metal,ok,metal,mps,30,54.2866,31.8009,31.6637,32.0589,1.261,numba,9.766e-05,0,
+mac-m4max,volume,vol40x512,40,128,5,512,pli,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol40x512,40,128,5,512,wpli,numpy,host-memory,numpy,cpu,0,,,,,45.558,,,,resident memory 45.6 GiB over the limit 44.8 GiB
+mac-m4max,volume,vol40x512,40,128,5,512,wpli,numba,ok,numba,cpu,30,222.8718,60.1390,59.0216,60.9468,1.263,,,,
+mac-m4max,volume,vol40x512,40,128,5,512,wpli,torch,ok,torch,mps,9,407.0424,330.6650,330.1804,330.7051,1.153,numba,2.085e-08,0,
+mac-m4max,volume,vol40x512,40,128,5,512,wpli,metal,ok,metal,mps,30,47.6990,32.0237,31.7613,32.2151,1.263,numba,2.934e-08,0,
+mac-m4max,volume,vol40x512,40,128,5,512,wpli,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol40x512,40,128,5,512,accorr,numpy,ok,numpy,cpu,3,20929.4983,20139.8292,20092.9073,20160.9429,1.975,,,,
+mac-m4max,volume,vol40x512,40,128,5,512,accorr,numba,ok,numba,cpu,3,10999.3886,10702.6012,10656.2928,10730.8358,1.816,numpy,4.441e-16,0,
+mac-m4max,volume,vol40x512,40,128,5,512,accorr,torch,ok,torch,mps,3,1157.8393,1076.5137,1076.4747,1079.8514,1.820,numpy,1.192e-07,0,
+mac-m4max,volume,vol40x512,40,128,5,512,accorr,metal,ok,metal,mps,30,82.5941,70.2678,69.8557,70.5092,1.975,numpy,1.788e-07,0,
+mac-m4max,volume,vol40x512,40,128,5,512,accorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol100x1000,100,128,5,1000,plv,numpy,ok,numpy,cpu,3,23954.5152,23636.9710,23628.3468,23812.5589,5.753,,,,
+mac-m4max,volume,vol100x1000,100,128,5,1000,plv,numba,ok,numba,cpu,5,694.5872,678.6626,678.6587,680.9692,5.183,numpy,3.816e-17,0,
+mac-m4max,volume,vol100x1000,100,128,5,1000,plv,torch,ok,torch,mps,23,133.2972,75.2547,74.8963,75.7085,5.184,numpy,5.960e-08,0,
+mac-m4max,volume,vol100x1000,100,128,5,1000,plv,metal,not-implemented,,,0,,,,,,,,,'plv' has no 'metal' implementation
+mac-m4max,volume,vol100x1000,100,128,5,1000,plv,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol100x1000,100,128,5,1000,ccorr,numpy,ok,numpy,cpu,3,4709.5511,4674.8266,4662.8656,4723.5132,5.706,,,,
+mac-m4max,volume,vol100x1000,100,128,5,1000,ccorr,numba,ok,numba,cpu,7,507.4480,493.0089,489.8300,497.3474,5.706,numpy,6.280e-16,0,
+mac-m4max,volume,vol100x1000,100,128,5,1000,ccorr,torch,ok,torch,mps,26,122.6253,65.7475,65.6443,66.0517,5.706,numpy,1.788e-07,0,
+mac-m4max,volume,vol100x1000,100,128,5,1000,ccorr,metal,not-implemented,,,0,,,,,,,,,'ccorr' has no 'metal' implementation
+mac-m4max,volume,vol100x1000,100,128,5,1000,ccorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol100x1000,100,128,5,1000,ccorr,torch_circmean,ok,torch_circmean,mps,3,2308.6577,2308.0764,2307.4568,2311.5644,5.706,numpy,1.192e-07,0,
+mac-m4max,volume,vol100x1000,100,128,5,1000,coh,numpy,ok,numpy,cpu,3,24008.2303,23585.0563,23578.9209,23644.7050,5.462,,,,
+mac-m4max,volume,vol100x1000,100,128,5,1000,coh,numba,ok,numba,cpu,12,287.4370,272.9074,270.4358,275.5279,4.038,numpy,2.220e-16,0,
+mac-m4max,volume,vol100x1000,100,128,5,1000,coh,torch,ok,torch,mps,23,132.5081,74.8972,74.6428,75.2694,4.038,numpy,1.192e-07,0,
+mac-m4max,volume,vol100x1000,100,128,5,1000,coh,metal,not-implemented,,,0,,,,,,,,,'coh' has no 'metal' implementation
+mac-m4max,volume,vol100x1000,100,128,5,1000,coh,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol100x1000,100,128,5,1000,imcoh,numpy,ok,numpy,cpu,3,23681.1468,23561.9428,23552.1184,23668.6547,4.039,,,,
+mac-m4max,volume,vol100x1000,100,128,5,1000,imcoh,numba,ok,numba,cpu,12,275.0080,261.1264,258.8508,263.1045,4.039,numpy,2.776e-17,0,
+mac-m4max,volume,vol100x1000,100,128,5,1000,imcoh,torch,ok,torch,mps,30,104.5937,64.1511,63.9214,65.1827,4.039,numpy,1.109e-08,0,
+mac-m4max,volume,vol100x1000,100,128,5,1000,imcoh,metal,not-implemented,,,0,,,,,,,,,'imcoh' has no 'metal' implementation
+mac-m4max,volume,vol100x1000,100,128,5,1000,imcoh,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol100x1000,100,128,5,1000,envcorr,numpy,ok,numpy,cpu,3,2570.2681,2576.9542,2567.8041,2580.1560,4.039,,,,
+mac-m4max,volume,vol100x1000,100,128,5,1000,envcorr,numba,ok,numba,cpu,10,338.9608,321.8152,318.2198,323.4786,4.039,numpy,2.220e-16,0,
+mac-m4max,volume,vol100x1000,100,128,5,1000,envcorr,torch,ok,torch,mps,28,111.6636,58.0076,57.7768,59.0520,4.039,numpy,1.192e-07,0,
+mac-m4max,volume,vol100x1000,100,128,5,1000,envcorr,metal,not-implemented,,,0,,,,,,,,,'envcorr' has no 'metal' implementation
+mac-m4max,volume,vol100x1000,100,128,5,1000,envcorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol100x1000,100,128,5,1000,powcorr,numpy,ok,numpy,cpu,3,2594.2789,2600.5675,2591.3336,2604.4485,4.044,,,,
+mac-m4max,volume,vol100x1000,100,128,5,1000,powcorr,numba,ok,numba,cpu,10,346.6824,330.5440,328.8775,333.5950,4.044,numpy,2.220e-16,0,
+mac-m4max,volume,vol100x1000,100,128,5,1000,powcorr,torch,ok,torch,mps,27,115.9774,60.6875,60.5693,61.1523,4.044,numpy,1.192e-07,0,
+mac-m4max,volume,vol100x1000,100,128,5,1000,powcorr,metal,not-implemented,,,0,,,,,,,,,'powcorr' has no 'metal' implementation
+mac-m4max,volume,vol100x1000,100,128,5,1000,powcorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol100x1000,100,128,5,1000,pli,numpy,not-run,,,0,,,,,,,,,timed out at a smaller size of this axis
+mac-m4max,volume,vol100x1000,100,128,5,1000,pli,numba,ok,numba,cpu,3,1525.6100,1531.9643,1523.7764,1540.5182,4.561,,,,
+mac-m4max,volume,vol100x1000,100,128,5,1000,pli,torch,ok,torch,mps,3,1305.5979,1261.6385,1258.7577,1262.0585,4.054,numba,2.000e-05,0,
+mac-m4max,volume,vol100x1000,100,128,5,1000,pli,metal,ok,metal,mps,20,152.9640,142.4844,141.0684,143.4591,4.561,numba,2.001e-05,0,
+mac-m4max,volume,vol100x1000,100,128,5,1000,pli,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol100x1000,100,128,5,1000,wpli,numpy,crash,numpy,cpu,0,,,,,44.778,,,,worker died (exit code -9)
+mac-m4max,volume,vol100x1000,100,128,5,1000,wpli,numba,ok,numba,cpu,11,426.4842,280.0671,278.1049,285.9856,4.057,,,,
+mac-m4max,volume,vol100x1000,100,128,5,1000,wpli,torch,ok,torch,mps,3,1709.1240,1585.6227,1585.2752,1585.9375,3.550,numba,2.125e-08,0,
+mac-m4max,volume,vol100x1000,100,128,5,1000,wpli,metal,ok,metal,mps,22,177.5150,144.0230,143.2878,145.8716,4.057,numba,2.486e-08,0,
+mac-m4max,volume,vol100x1000,100,128,5,1000,wpli,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol100x1000,100,128,5,1000,accorr,numpy,timeout,numpy,cpu,0,,,,,4.809,,,,one call took over 60 s
+mac-m4max,volume,vol100x1000,100,128,5,1000,accorr,numba,ok,numba,cpu,3,56298.0933,56337.7248,56190.7319,56339.2351,5.894,,,,
+mac-m4max,volume,vol100x1000,100,128,5,1000,accorr,torch,ok,torch,mps,3,1785.0912,1628.0018,1626.4235,1628.1643,5.152,numba,1.192e-07,0,
+mac-m4max,volume,vol100x1000,100,128,5,1000,accorr,metal,ok,metal,mps,10,316.4846,310.5526,309.8892,312.3695,6.553,numba,1.192e-07,0,
+mac-m4max,volume,vol100x1000,100,128,5,1000,accorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol200x2000,200,128,5,2000,plv,numpy,timeout,numpy,cpu,0,,,,,20.247,,,,one call took over 60 s
+mac-m4max,volume,vol200x2000,200,128,5,2000,plv,numba,ok,numba,cpu,3,2894.2638,2726.9509,2689.4318,2730.0569,16.136,,,,
+mac-m4max,volume,vol200x2000,200,128,5,2000,plv,torch,ok,torch,mps,8,527.5545,275.2004,273.7347,276.4823,16.136,numba,1.718e-08,0,
+mac-m4max,volume,vol200x2000,200,128,5,2000,plv,metal,not-implemented,,,0,,,,,,,,,'plv' has no 'metal' implementation
+mac-m4max,volume,vol200x2000,200,128,5,2000,plv,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol200x2000,200,128,5,2000,ccorr,numpy,ok,numpy,cpu,3,21464.8783,20141.1915,20032.6441,20236.4176,18.168,,,,
+mac-m4max,volume,vol200x2000,200,128,5,2000,ccorr,numba,ok,numba,cpu,3,1907.6998,1882.2360,1873.1475,1897.0057,19.129,numpy,2.220e-16,0,
+mac-m4max,volume,vol200x2000,200,128,5,2000,ccorr,torch,ok,torch,mps,9,452.3303,245.5313,243.5761,246.5563,19.129,numpy,1.192e-07,0,
+mac-m4max,volume,vol200x2000,200,128,5,2000,ccorr,metal,not-implemented,,,0,,,,,,,,,'ccorr' has no 'metal' implementation
+mac-m4max,volume,vol200x2000,200,128,5,2000,ccorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol200x2000,200,128,5,2000,ccorr,torch_circmean,ok,torch_circmean,mps,3,9549.3577,9407.5806,9291.0467,9423.4966,19.129,numpy,1.192e-07,0,
+mac-m4max,volume,vol200x2000,200,128,5,2000,coh,numpy,timeout,numpy,cpu,0,,,,,19.129,,,,one call took over 60 s
+mac-m4max,volume,vol200x2000,200,128,5,2000,coh,numba,ok,numba,cpu,3,1174.9756,1056.1007,1041.4809,1059.9558,12.324,,,,
+mac-m4max,volume,vol200x2000,200,128,5,2000,coh,torch,ok,torch,mps,8,422.6836,274.1835,272.2232,277.8131,12.324,numba,1.192e-07,0,
+mac-m4max,volume,vol200x2000,200,128,5,2000,coh,metal,not-implemented,,,0,,,,,,,,,'coh' has no 'metal' implementation
+mac-m4max,volume,vol200x2000,200,128,5,2000,coh,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol200x2000,200,128,5,2000,imcoh,numpy,timeout,numpy,cpu,0,,,,,12.324,,,,one call took over 60 s
+mac-m4max,volume,vol200x2000,200,128,5,2000,imcoh,numba,ok,numba,cpu,3,1147.3284,1000.4972,997.3852,1000.9846,12.325,,,,
+mac-m4max,volume,vol200x2000,200,128,5,2000,imcoh,torch,ok,torch,mps,9,380.4975,231.0157,230.6478,231.7872,12.325,numba,1.411e-08,0,
+mac-m4max,volume,vol200x2000,200,128,5,2000,imcoh,metal,not-implemented,,,0,,,,,,,,,'imcoh' has no 'metal' implementation
+mac-m4max,volume,vol200x2000,200,128,5,2000,imcoh,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol200x2000,200,128,5,2000,envcorr,numpy,ok,numpy,cpu,3,12728.0688,11865.0681,11775.2176,11882.3820,12.451,,,,
+mac-m4max,volume,vol200x2000,200,128,5,2000,envcorr,numba,ok,numba,cpu,3,1267.7882,1253.6961,1251.4838,1254.8301,12.451,numpy,2.220e-16,0,
+mac-m4max,volume,vol200x2000,200,128,5,2000,envcorr,torch,ok,torch,mps,10,320.3747,206.4508,205.7095,207.8956,12.451,numpy,1.192e-07,0,
+mac-m4max,volume,vol200x2000,200,128,5,2000,envcorr,metal,not-implemented,,,0,,,,,,,,,'envcorr' has no 'metal' implementation
+mac-m4max,volume,vol200x2000,200,128,5,2000,envcorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol200x2000,200,128,5,2000,powcorr,numpy,ok,numpy,cpu,3,11750.6947,11633.0907,11627.5785,11677.3601,12.458,,,,
+mac-m4max,volume,vol200x2000,200,128,5,2000,powcorr,numba,ok,numba,cpu,3,1289.5188,1277.5446,1275.3339,1290.6509,12.458,numpy,2.220e-16,0,
+mac-m4max,volume,vol200x2000,200,128,5,2000,powcorr,torch,ok,torch,mps,10,315.7977,220.7717,219.3635,221.5020,12.458,numpy,1.192e-07,0,
+mac-m4max,volume,vol200x2000,200,128,5,2000,powcorr,metal,not-implemented,,,0,,,,,,,,,'powcorr' has no 'metal' implementation
+mac-m4max,volume,vol200x2000,200,128,5,2000,powcorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol200x2000,200,128,5,2000,pli,numpy,not-run,,,0,,,,,,,,,timed out at a smaller size of this axis
+mac-m4max,volume,vol200x2000,200,128,5,2000,pli,numba,ok,numba,cpu,3,5784.4888,6180.3838,6120.4507,6215.2095,14.443,,,,
+mac-m4max,volume,vol200x2000,200,128,5,2000,pli,torch,ok,torch,mps,3,5127.4294,5038.3918,5033.6090,5061.9738,14.443,numba,5.009e-06,0,
+mac-m4max,volume,vol200x2000,200,128,5,2000,pli,metal,ok,metal,mps,6,554.7404,551.2798,545.0842,553.8433,15.325,numba,5.013e-06,0,
+mac-m4max,volume,vol200x2000,200,128,5,2000,pli,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol200x2000,200,128,5,2000,wpli,numpy,crash,numpy,cpu,0,,,,,44.172,,,,worker died (exit code -9)
+mac-m4max,volume,vol200x2000,200,128,5,2000,wpli,numba,ok,numba,cpu,3,1241.1564,1246.6976,1236.1969,1302.0663,14.311,,,,
+mac-m4max,volume,vol200x2000,200,128,5,2000,wpli,torch,ok,torch,mps,3,6574.6950,7029.7764,7007.5837,7166.0316,14.310,numba,2.294e-08,0,
+mac-m4max,volume,vol200x2000,200,128,5,2000,wpli,metal,ok,metal,mps,6,617.3193,548.0592,547.5499,549.7387,15.188,numba,2.753e-08,0,
+mac-m4max,volume,vol200x2000,200,128,5,2000,wpli,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"
+mac-m4max,volume,vol200x2000,200,128,5,2000,accorr,numpy,not-run,,,0,,,,,,,,,timed out at a smaller size of this axis
+mac-m4max,volume,vol200x2000,200,128,5,2000,accorr,numba,timeout,numba,cpu,0,,,,,14.251,,,,one call took over 60 s
+mac-m4max,volume,vol200x2000,200,128,5,2000,accorr,torch,ok,torch,mps,3,3749.2725,3586.2701,3567.9434,3611.4367,13.369,,,,
+mac-m4max,volume,vol200x2000,200,128,5,2000,accorr,metal,ok,metal,mps,3,1277.4512,1207.0253,1205.1748,1208.9155,13.709,,,,
+mac-m4max,volume,vol200x2000,200,128,5,2000,accorr,cuda_kernel,unavailable,numpy,cpu,0,,,,,,,,,"CuPy not available, falling back to numpy. Install with: pip install cupy-cuda12x"

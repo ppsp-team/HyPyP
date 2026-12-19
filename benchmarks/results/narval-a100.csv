@@ -1,0 +1,415 @@
+label,axis,size,n_epochs,n_channels,n_freq,n_samples,metric,backend,status,resolved_backend,device,n_calls,first_call_ms,median_ms,q1_ms,q3_ms,peak_rss_gb,reference,max_abs_diff,nan_mismatch,detail
+narval-a100,channels,ch16,20,16,5,1000,plv,numpy,ok,numpy,cpu,30,102.3416,97.8879,97.6874,98.0991,1.060,,,,
+narval-a100,channels,ch16,20,16,5,1000,plv,numba,ok,numba,cpu,30,2683.0051,18.4055,18.0054,18.6916,1.012,numpy,2.220e-16,0,
+narval-a100,channels,ch16,20,16,5,1000,plv,torch,ok,torch,cuda,30,458.7794,3.4671,3.4124,3.5208,1.036,numpy,2.220e-16,0,
+narval-a100,channels,ch16,20,16,5,1000,plv,metal,not-implemented,,,0,,,,,,,,,'plv' has no 'metal' implementation
+narval-a100,channels,ch16,20,16,5,1000,plv,cuda_kernel,ok,cuda_kernel,cuda,30,64.3673,19.0977,18.9313,19.2374,1.030,numpy,2.220e-16,0,
+narval-a100,channels,ch16,20,16,5,1000,ccorr,numpy,ok,numpy,cpu,27,119.0695,112.1848,111.9430,112.4148,1.187,,,,
+narval-a100,channels,ch16,20,16,5,1000,ccorr,numba,ok,numba,cpu,30,1603.8785,10.7521,10.6576,11.0480,1.187,numpy,3.088e-16,0,
+narval-a100,channels,ch16,20,16,5,1000,ccorr,torch,ok,torch,cuda,30,720.3377,3.2807,3.1447,3.3395,1.187,numpy,8.882e-16,0,
+narval-a100,channels,ch16,20,16,5,1000,ccorr,metal,not-implemented,,,0,,,,,,,,,'ccorr' has no 'metal' implementation
+narval-a100,channels,ch16,20,16,5,1000,ccorr,cuda_kernel,ok,cuda_kernel,cuda,30,32.6679,14.0100,13.8436,14.1675,1.204,numpy,3.088e-16,0,
+narval-a100,channels,ch16,20,16,5,1000,ccorr,torch_circmean,ok,torch_circmean,cuda,30,102.3980,101.3334,101.0990,101.5255,1.187,numpy,4.441e-16,0,
+narval-a100,channels,ch16,20,16,5,1000,coh,numpy,ok,numpy,cpu,30,93.0416,91.5214,91.3430,91.6547,1.187,,,,
+narval-a100,channels,ch16,20,16,5,1000,coh,numba,ok,numba,cpu,30,1441.0784,4.3825,4.3563,4.5010,1.187,numpy,2.220e-16,0,
+narval-a100,channels,ch16,20,16,5,1000,coh,torch,ok,torch,cuda,30,23.5980,3.6405,3.5425,3.7802,1.187,numpy,2.220e-16,0,
+narval-a100,channels,ch16,20,16,5,1000,coh,metal,not-implemented,,,0,,,,,,,,,'coh' has no 'metal' implementation
+narval-a100,channels,ch16,20,16,5,1000,coh,cuda_kernel,ok,cuda_kernel,cuda,30,52.3717,6.7494,6.6033,6.8200,1.205,numpy,2.220e-16,0,
+narval-a100,channels,ch16,20,16,5,1000,imcoh,numpy,ok,numpy,cpu,30,93.1169,91.7108,91.5455,92.0037,1.198,,,,
+narval-a100,channels,ch16,20,16,5,1000,imcoh,numba,ok,numba,cpu,30,1286.3834,4.3702,4.3459,4.4748,1.198,numpy,2.776e-17,0,
+narval-a100,channels,ch16,20,16,5,1000,imcoh,torch,ok,torch,cuda,30,9.3499,3.3205,3.2550,3.4962,1.198,numpy,1.388e-17,0,
+narval-a100,channels,ch16,20,16,5,1000,imcoh,metal,not-implemented,,,0,,,,,,,,,'imcoh' has no 'metal' implementation
+narval-a100,channels,ch16,20,16,5,1000,imcoh,cuda_kernel,ok,cuda_kernel,cuda,30,21.9293,6.7346,6.5178,6.8087,1.215,numpy,3.123e-17,0,
+narval-a100,channels,ch16,20,16,5,1000,envcorr,numpy,ok,numpy,cpu,30,19.1120,17.4466,17.2956,17.7957,1.202,,,,
+narval-a100,channels,ch16,20,16,5,1000,envcorr,numba,ok,numba,cpu,30,1536.7400,4.8343,4.7938,5.0402,1.202,numpy,4.441e-16,0,
+narval-a100,channels,ch16,20,16,5,1000,envcorr,torch,ok,torch,cuda,30,7.8335,3.1111,3.0802,3.1695,1.202,numpy,5.551e-16,0,
+narval-a100,channels,ch16,20,16,5,1000,envcorr,metal,not-implemented,,,0,,,,,,,,,'envcorr' has no 'metal' implementation
+narval-a100,channels,ch16,20,16,5,1000,envcorr,cuda_kernel,ok,cuda_kernel,cuda,30,23.0969,7.1300,7.0687,7.2143,1.220,numpy,4.441e-16,0,
+narval-a100,channels,ch16,20,16,5,1000,powcorr,numpy,ok,numpy,cpu,30,17.7239,18.5504,18.2107,18.8109,1.255,,,,
+narval-a100,channels,ch16,20,16,5,1000,powcorr,numba,ok,numba,cpu,30,1337.3147,6.8253,6.6726,6.9368,1.255,numpy,4.441e-16,0,
+narval-a100,channels,ch16,20,16,5,1000,powcorr,torch,ok,torch,cuda,30,137.8650,3.7783,3.4264,4.0371,1.255,numpy,6.661e-16,0,
+narval-a100,channels,ch16,20,16,5,1000,powcorr,metal,not-implemented,,,0,,,,,,,,,'powcorr' has no 'metal' implementation
+narval-a100,channels,ch16,20,16,5,1000,powcorr,cuda_kernel,ok,cuda_kernel,cuda,30,22.6806,7.5188,7.1534,7.9500,1.272,numpy,4.441e-16,0,
+narval-a100,channels,ch16,20,16,5,1000,pli,numpy,ok,numpy,cpu,9,365.7299,361.4044,361.1690,362.2294,2.147,,,,
+narval-a100,channels,ch16,20,16,5,1000,pli,numba,ok,numba,cpu,30,1023.8056,12.2310,12.1890,12.7433,1.271,numpy,0.000e+00,0,
+narval-a100,channels,ch16,20,16,5,1000,pli,torch,ok,torch,cuda,30,117.6560,5.3326,5.2320,5.4734,1.271,numpy,1.388e-17,0,
+narval-a100,channels,ch16,20,16,5,1000,pli,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,channels,ch16,20,16,5,1000,pli,cuda_kernel,ok,cuda_kernel,cuda,30,22.1916,7.3716,6.6059,7.6968,1.289,numpy,0.000e+00,0,
+narval-a100,channels,ch16,20,16,5,1000,wpli,numpy,ok,numpy,cpu,8,380.1217,379.3689,378.8799,379.6281,2.157,,,,
+narval-a100,channels,ch16,20,16,5,1000,wpli,numba,ok,numba,cpu,30,979.6584,4.0916,4.0477,4.2081,1.284,numpy,4.857e-17,0,
+narval-a100,channels,ch16,20,16,5,1000,wpli,torch,ok,torch,cuda,30,10.0823,6.2937,6.1742,6.5194,1.284,numpy,2.082e-17,0,
+narval-a100,channels,ch16,20,16,5,1000,wpli,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,channels,ch16,20,16,5,1000,wpli,cuda_kernel,ok,cuda_kernel,cuda,30,23.4537,6.6097,6.4558,6.6751,1.301,numpy,4.857e-17,0,
+narval-a100,channels,ch16,20,16,5,1000,accorr,numpy,ok,numpy,cpu,5,608.4915,607.0386,606.8560,607.4127,1.334,,,,
+narval-a100,channels,ch16,20,16,5,1000,accorr,numba,ok,numba,cpu,10,1676.5174,305.2090,304.8548,307.0970,1.334,numpy,4.441e-16,0,
+narval-a100,channels,ch16,20,16,5,1000,accorr,torch,ok,torch,cuda,30,121.7876,5.2850,5.2642,5.4133,1.323,numpy,2.220e-16,0,
+narval-a100,channels,ch16,20,16,5,1000,accorr,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,channels,ch16,20,16,5,1000,accorr,cuda_kernel,ok,cuda_kernel,cuda,30,85.4167,47.6209,47.3973,47.8993,1.341,numpy,4.441e-16,0,
+narval-a100,channels,ch64,20,64,5,1000,plv,numpy,ok,numpy,cpu,3,1395.3186,1396.3104,1395.7909,1400.0815,1.573,,,,
+narval-a100,channels,ch64,20,64,5,1000,plv,numba,ok,numba,cpu,30,92.2601,95.9082,95.3636,96.7199,1.573,numpy,2.220e-16,0,
+narval-a100,channels,ch64,20,64,5,1000,plv,torch,ok,torch,cuda,30,28.7144,21.4611,21.2244,21.5798,1.382,numpy,2.220e-16,0,
+narval-a100,channels,ch64,20,64,5,1000,plv,metal,not-implemented,,,0,,,,,,,,,'plv' has no 'metal' implementation
+narval-a100,channels,ch64,20,64,5,1000,plv,cuda_kernel,ok,cuda_kernel,cuda,26,115.7032,77.5482,77.1999,77.9766,1.656,numpy,2.220e-16,0,
+narval-a100,channels,ch64,20,64,5,1000,ccorr,numpy,ok,numpy,cpu,5,608.2820,604.2317,603.0643,605.2441,1.613,,,,
+narval-a100,channels,ch64,20,64,5,1000,ccorr,numba,ok,numba,cpu,30,112.0738,81.6468,81.1474,82.4309,1.573,numpy,2.220e-16,0,
+narval-a100,channels,ch64,20,64,5,1000,ccorr,torch,ok,torch,cuda,30,22.2599,20.8532,20.6799,21.0526,1.382,numpy,8.882e-16,0,
+narval-a100,channels,ch64,20,64,5,1000,ccorr,metal,not-implemented,,,0,,,,,,,,,'ccorr' has no 'metal' implementation
+narval-a100,channels,ch64,20,64,5,1000,ccorr,cuda_kernel,ok,cuda_kernel,cuda,25,124.2379,79.9868,79.7386,80.1929,1.683,numpy,2.220e-16,0,
+narval-a100,channels,ch64,20,64,5,1000,ccorr,torch_circmean,ok,torch_circmean,cuda,8,426.1309,425.1627,424.7106,425.4157,1.613,numpy,8.882e-16,0,
+narval-a100,channels,ch64,20,64,5,1000,coh,numpy,ok,numpy,cpu,3,1410.7686,1399.5695,1399.1908,1401.7821,1.525,,,,
+narval-a100,channels,ch64,20,64,5,1000,coh,numba,ok,numba,cpu,30,34.6023,38.9779,38.6126,39.3473,1.382,numpy,4.441e-16,0,
+narval-a100,channels,ch64,20,64,5,1000,coh,torch,ok,torch,cuda,30,27.3842,21.2114,21.0586,21.3814,1.382,numpy,4.441e-16,0,
+narval-a100,channels,ch64,20,64,5,1000,coh,metal,not-implemented,,,0,,,,,,,,,'coh' has no 'metal' implementation
+narval-a100,channels,ch64,20,64,5,1000,coh,cuda_kernel,ok,cuda_kernel,cuda,30,73.7078,37.7131,37.3601,38.1378,1.447,numpy,4.441e-16,0,
+narval-a100,channels,ch64,20,64,5,1000,imcoh,numpy,ok,numpy,cpu,3,1401.4860,1396.7187,1395.3354,1397.6012,1.525,,,,
+narval-a100,channels,ch64,20,64,5,1000,imcoh,numba,ok,numba,cpu,30,33.4771,38.7842,38.0572,46.2855,1.382,numpy,4.510e-17,0,
+narval-a100,channels,ch64,20,64,5,1000,imcoh,torch,ok,torch,cuda,30,21.2483,20.5986,20.3757,20.8762,1.382,numpy,1.735e-17,0,
+narval-a100,channels,ch64,20,64,5,1000,imcoh,metal,not-implemented,,,0,,,,,,,,,'imcoh' has no 'metal' implementation
+narval-a100,channels,ch64,20,64,5,1000,imcoh,cuda_kernel,ok,cuda_kernel,cuda,30,73.9972,37.2825,37.0831,37.5737,1.447,numpy,4.510e-17,0,
+narval-a100,channels,ch64,20,64,5,1000,envcorr,numpy,ok,numpy,cpu,14,214.9244,214.2216,213.3775,215.6077,1.573,,,,
+narval-a100,channels,ch64,20,64,5,1000,envcorr,numba,ok,numba,cpu,30,43.3460,46.3805,45.8807,61.1108,1.382,numpy,4.441e-16,0,
+narval-a100,channels,ch64,20,64,5,1000,envcorr,torch,ok,torch,cuda,30,25.0113,19.7442,19.6628,19.9261,1.382,numpy,6.661e-16,0,
+narval-a100,channels,ch64,20,64,5,1000,envcorr,metal,not-implemented,,,0,,,,,,,,,'envcorr' has no 'metal' implementation
+narval-a100,channels,ch64,20,64,5,1000,envcorr,cuda_kernel,ok,cuda_kernel,cuda,30,74.7866,39.5986,39.4996,40.1295,1.447,numpy,4.441e-16,0,
+narval-a100,channels,ch64,20,64,5,1000,powcorr,numpy,ok,numpy,cpu,14,222.5286,221.4195,220.7716,221.5759,1.525,,,,
+narval-a100,channels,ch64,20,64,5,1000,powcorr,numba,ok,numba,cpu,30,50.7037,52.6530,52.4599,52.8966,1.382,numpy,4.441e-16,0,
+narval-a100,channels,ch64,20,64,5,1000,powcorr,torch,ok,torch,cuda,30,20.9866,20.3121,20.1998,20.4081,1.382,numpy,6.661e-16,0,
+narval-a100,channels,ch64,20,64,5,1000,powcorr,metal,not-implemented,,,0,,,,,,,,,'powcorr' has no 'metal' implementation
+narval-a100,channels,ch64,20,64,5,1000,powcorr,cuda_kernel,ok,cuda_kernel,cuda,30,78.3278,40.4913,40.2009,40.6945,1.447,numpy,4.441e-16,0,
+narval-a100,channels,ch64,20,64,5,1000,pli,numpy,ok,numpy,cpu,3,5650.9064,5601.3607,5594.9090,5617.5784,16.671,,,,
+narval-a100,channels,ch64,20,64,5,1000,pli,numba,ok,numba,cpu,15,171.9159,177.4175,177.1443,196.3665,1.478,numpy,0.000e+00,0,
+narval-a100,channels,ch64,20,64,5,1000,pli,torch,ok,torch,cuda,30,56.7111,50.2827,50.0298,50.6400,1.382,numpy,1.388e-17,0,
+narval-a100,channels,ch64,20,64,5,1000,pli,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,channels,ch64,20,64,5,1000,pli,cuda_kernel,ok,cuda_kernel,cuda,30,75.3511,37.7544,37.6420,37.9468,1.447,numpy,0.000e+00,0,
+narval-a100,channels,ch64,20,64,5,1000,wpli,numpy,ok,numpy,cpu,3,5925.0007,5897.3813,5885.9028,5903.2221,16.441,,,,
+narval-a100,channels,ch64,20,64,5,1000,wpli,numba,ok,numba,cpu,30,33.5070,38.9269,38.5073,43.6701,1.382,numpy,5.551e-17,0,
+narval-a100,channels,ch64,20,64,5,1000,wpli,torch,ok,torch,cuda,30,50.7930,42.7326,42.5122,43.5951,1.382,numpy,2.776e-17,0,
+narval-a100,channels,ch64,20,64,5,1000,wpli,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,channels,ch64,20,64,5,1000,wpli,cuda_kernel,ok,cuda_kernel,cuda,30,77.6991,37.9400,37.6505,38.0393,1.447,numpy,6.245e-17,0,
+narval-a100,channels,ch64,20,64,5,1000,accorr,numpy,ok,numpy,cpu,3,8972.4448,8914.1833,8906.6403,8952.8267,1.621,,,,
+narval-a100,channels,ch64,20,64,5,1000,accorr,numba,ok,numba,cpu,3,3962.9056,3968.2048,3958.4798,3976.9878,1.621,numpy,6.661e-16,0,
+narval-a100,channels,ch64,20,64,5,1000,accorr,torch,ok,torch,cuda,11,293.9605,291.5550,291.1957,291.7997,1.478,numpy,2.220e-16,0,
+narval-a100,channels,ch64,20,64,5,1000,accorr,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,channels,ch64,20,64,5,1000,accorr,cuda_kernel,ok,cuda_kernel,cuda,12,257.2947,215.8737,215.5054,216.3420,1.685,numpy,6.661e-16,0,
+narval-a100,channels,ch128,20,128,5,1000,plv,numpy,ok,numpy,cpu,3,5523.8802,5512.9071,5512.3036,5515.2877,1.955,,,,
+narval-a100,channels,ch128,20,128,5,1000,plv,numba,ok,numba,cpu,12,264.5417,254.2505,252.8382,256.1227,1.961,numpy,2.220e-16,0,
+narval-a100,channels,ch128,20,128,5,1000,plv,torch,ok,torch,cuda,30,43.1012,42.4076,42.2254,42.7110,1.502,numpy,2.220e-16,0,
+narval-a100,channels,ch128,20,128,5,1000,plv,metal,not-implemented,,,0,,,,,,,,,'plv' has no 'metal' implementation
+narval-a100,channels,ch128,20,128,5,1000,plv,cuda_kernel,ok,cuda_kernel,cuda,13,231.1744,160.2608,159.8195,160.4167,2.071,numpy,2.220e-16,0,
+narval-a100,channels,ch128,20,128,5,1000,ccorr,numpy,ok,numpy,cpu,3,1552.0922,1544.9767,1544.6480,1545.0132,1.974,,,,
+narval-a100,channels,ch128,20,128,5,1000,ccorr,numba,ok,numba,cpu,16,192.5142,195.1818,193.6521,197.1376,2.014,numpy,4.823e-16,0,
+narval-a100,channels,ch128,20,128,5,1000,ccorr,torch,ok,torch,cuda,30,46.9259,40.7110,40.3707,40.9117,1.539,numpy,7.772e-16,0,
+narval-a100,channels,ch128,20,128,5,1000,ccorr,metal,not-implemented,,,0,,,,,,,,,'ccorr' has no 'metal' implementation
+narval-a100,channels,ch128,20,128,5,1000,ccorr,cuda_kernel,ok,cuda_kernel,cuda,13,241.0194,168.8960,168.5930,169.0938,2.084,numpy,4.823e-16,0,
+narval-a100,channels,ch128,20,128,5,1000,ccorr,torch_circmean,ok,torch_circmean,cuda,4,854.9834,853.6420,852.9893,854.6444,1.988,numpy,7.772e-16,0,
+narval-a100,channels,ch128,20,128,5,1000,coh,numpy,ok,numpy,cpu,3,5483.6762,5504.0106,5499.4357,5509.8621,1.813,,,,
+narval-a100,channels,ch128,20,128,5,1000,coh,numba,ok,numba,cpu,28,110.2574,110.9969,110.2864,111.7150,1.693,numpy,4.441e-16,0,
+narval-a100,channels,ch128,20,128,5,1000,coh,torch,ok,torch,cuda,30,49.1175,42.3597,42.1572,42.6930,1.502,numpy,4.441e-16,0,
+narval-a100,channels,ch128,20,128,5,1000,coh,metal,not-implemented,,,0,,,,,,,,,'coh' has no 'metal' implementation
+narval-a100,channels,ch128,20,128,5,1000,coh,cuda_kernel,ok,cuda_kernel,cuda,20,155.5220,82.3322,82.1318,82.6351,1.905,numpy,4.441e-16,0,
+narval-a100,channels,ch128,20,128,5,1000,imcoh,numpy,ok,numpy,cpu,3,5504.6354,5491.0152,5484.2868,5495.8968,1.863,,,,
+narval-a100,channels,ch128,20,128,5,1000,imcoh,numba,ok,numba,cpu,29,105.7418,108.9000,108.4906,109.2226,1.681,numpy,4.163e-17,0,
+narval-a100,channels,ch128,20,128,5,1000,imcoh,torch,ok,torch,cuda,30,47.8025,40.6702,40.4069,40.9737,1.502,numpy,1.735e-17,0,
+narval-a100,channels,ch128,20,128,5,1000,imcoh,metal,not-implemented,,,0,,,,,,,,,'imcoh' has no 'metal' implementation
+narval-a100,channels,ch128,20,128,5,1000,imcoh,cuda_kernel,ok,cuda_kernel,cuda,20,155.4017,82.6936,82.3312,83.1573,1.908,numpy,4.163e-17,0,
+narval-a100,channels,ch128,20,128,5,1000,envcorr,numpy,ok,numpy,cpu,4,774.3812,767.4723,767.4232,768.0709,1.849,,,,
+narval-a100,channels,ch128,20,128,5,1000,envcorr,numba,ok,numba,cpu,25,120.4890,126.2205,125.5636,126.6473,1.825,numpy,4.441e-16,0,
+narval-a100,channels,ch128,20,128,5,1000,envcorr,torch,ok,torch,cuda,30,40.2089,39.3946,38.9590,39.8889,1.563,numpy,8.882e-16,0,
+narval-a100,channels,ch128,20,128,5,1000,envcorr,metal,not-implemented,,,0,,,,,,,,,'envcorr' has no 'metal' implementation
+narval-a100,channels,ch128,20,128,5,1000,envcorr,cuda_kernel,ok,cuda_kernel,cuda,18,172.2438,95.1831,94.8231,95.2722,1.974,numpy,4.441e-16,0,
+narval-a100,channels,ch128,20,128,5,1000,powcorr,numpy,ok,numpy,cpu,4,782.9418,780.0726,779.4498,780.8322,1.788,,,,
+narval-a100,channels,ch128,20,128,5,1000,powcorr,numba,ok,numba,cpu,23,134.3914,139.6237,139.0868,140.1436,1.788,numpy,3.331e-16,0,
+narval-a100,channels,ch128,20,128,5,1000,powcorr,torch,ok,torch,cuda,30,40.6066,39.5582,39.3860,39.6448,1.502,numpy,6.661e-16,0,
+narval-a100,channels,ch128,20,128,5,1000,powcorr,metal,not-implemented,,,0,,,,,,,,,'powcorr' has no 'metal' implementation
+narval-a100,channels,ch128,20,128,5,1000,powcorr,cuda_kernel,ok,cuda_kernel,cuda,19,162.8275,93.3169,92.9048,93.6454,1.909,numpy,3.331e-16,0,
+narval-a100,channels,ch128,20,128,5,1000,pli,numpy,host-memory,numpy,cpu,0,,,,,51.643,,,,resident memory 51.6 GiB over the limit 51.2 GiB
+narval-a100,channels,ch128,20,128,5,1000,pli,numba,ok,numba,cpu,5,1179.0769,668.1141,667.7635,668.7402,1.341,,,,
+narval-a100,channels,ch128,20,128,5,1000,pli,torch,ok,torch,cuda,19,226.3080,157.1234,156.7731,157.4090,1.341,numba,1.388e-17,0,
+narval-a100,channels,ch128,20,128,5,1000,pli,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,channels,ch128,20,128,5,1000,pli,cuda_kernel,ok,cuda_kernel,cuda,20,156.1050,83.8220,83.5892,85.6640,1.558,numba,0.000e+00,0,
+narval-a100,channels,ch128,20,128,5,1000,wpli,numpy,host-memory,numpy,cpu,0,,,,,51.836,,,,resident memory 51.8 GiB over the limit 51.2 GiB
+narval-a100,channels,ch128,20,128,5,1000,wpli,numba,ok,numba,cpu,24,585.6941,110.5567,110.1941,111.3412,1.340,,,,
+narval-a100,channels,ch128,20,128,5,1000,wpli,torch,ok,torch,cuda,22,205.1770,129.1103,128.5866,129.5019,1.340,numba,5.551e-17,0,
+narval-a100,channels,ch128,20,128,5,1000,wpli,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,channels,ch128,20,128,5,1000,wpli,cuda_kernel,ok,cuda_kernel,cuda,20,157.8924,84.3670,84.0327,85.8960,1.545,numba,2.776e-17,0,
+narval-a100,channels,ch128,20,128,5,1000,accorr,numpy,ok,numpy,cpu,3,35201.4315,35374.0915,35349.9769,35390.5690,1.915,,,,
+narval-a100,channels,ch128,20,128,5,1000,accorr,numba,ok,numba,cpu,3,15202.7919,15181.5031,15137.1857,15200.0059,1.915,numpy,6.661e-16,0,
+narval-a100,channels,ch128,20,128,5,1000,accorr,torch,ok,torch,cuda,3,1192.9345,1099.2719,1098.2052,1099.3935,1.495,numpy,4.441e-16,0,
+narval-a100,channels,ch128,20,128,5,1000,accorr,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,channels,ch128,20,128,5,1000,accorr,cuda_kernel,ok,cuda_kernel,cuda,6,515.2584,438.3397,437.6145,438.9706,1.918,numpy,6.661e-16,0,
+narval-a100,channels,ch256,20,256,5,1000,plv,numpy,ok,numpy,cpu,3,21862.6829,21819.7421,21816.5956,21849.4245,2.485,,,,
+narval-a100,channels,ch256,20,256,5,1000,plv,numba,ok,numba,cpu,4,813.9738,812.6342,809.3711,815.3063,2.448,numpy,2.220e-16,0,
+narval-a100,channels,ch256,20,256,5,1000,plv,torch,ok,torch,cuda,30,100.4902,98.7392,98.2421,99.2479,1.974,numpy,2.220e-16,0,
+narval-a100,channels,ch256,20,256,5,1000,plv,metal,not-implemented,,,0,,,,,,,,,'plv' has no 'metal' implementation
+narval-a100,channels,ch256,20,256,5,1000,plv,cuda_kernel,ok,cuda_kernel,cuda,7,486.2888,343.6843,342.7370,345.0240,2.699,numpy,2.220e-16,0,
+narval-a100,channels,ch256,20,256,5,1000,ccorr,numpy,ok,numpy,cpu,3,4439.1984,4423.1101,4419.8571,4426.7319,2.423,,,,
+narval-a100,channels,ch256,20,256,5,1000,ccorr,numba,ok,numba,cpu,6,574.2347,583.0818,568.1624,592.7356,2.452,numpy,6.523e-16,0,
+narval-a100,channels,ch256,20,256,5,1000,ccorr,torch,ok,torch,cuda,30,95.9358,93.2143,92.8570,93.4467,1.499,numpy,9.992e-16,0,
+narval-a100,channels,ch256,20,256,5,1000,ccorr,metal,not-implemented,,,0,,,,,,,,,'ccorr' has no 'metal' implementation
+narval-a100,channels,ch256,20,256,5,1000,ccorr,cuda_kernel,ok,cuda_kernel,cuda,6,529.4420,370.6040,369.7836,375.5556,2.702,numpy,6.488e-16,0,
+narval-a100,channels,ch256,20,256,5,1000,ccorr,torch_circmean,ok,torch_circmean,cuda,3,1711.0880,1709.6835,1709.1098,1710.1430,2.423,numpy,7.772e-16,0,
+narval-a100,channels,ch256,20,256,5,1000,coh,numpy,ok,numpy,cpu,3,21733.9810,21777.8351,21748.1659,21814.0500,2.408,,,,
+narval-a100,channels,ch256,20,256,5,1000,coh,numba,ok,numba,cpu,9,373.0351,360.6023,359.9145,361.2388,1.929,numpy,5.551e-16,0,
+narval-a100,channels,ch256,20,256,5,1000,coh,torch,ok,torch,cuda,29,106.6432,98.1233,97.8106,98.3826,1.978,numpy,4.441e-16,0,
+narval-a100,channels,ch256,20,256,5,1000,coh,metal,not-implemented,,,0,,,,,,,,,'coh' has no 'metal' implementation
+narval-a100,channels,ch256,20,256,5,1000,coh,cuda_kernel,ok,cuda_kernel,cuda,10,332.8011,196.5631,196.0559,196.9515,2.321,numpy,5.551e-16,0,
+narval-a100,channels,ch256,20,256,5,1000,imcoh,numpy,ok,numpy,cpu,3,21832.4504,21896.4496,21852.6967,21902.1483,2.314,,,,
+narval-a100,channels,ch256,20,256,5,1000,imcoh,numba,ok,numba,cpu,9,356.0460,352.8711,351.2810,378.9087,1.929,numpy,4.510e-17,0,
+narval-a100,channels,ch256,20,256,5,1000,imcoh,torch,ok,torch,cuda,30,101.4805,94.0097,93.6761,94.2264,1.930,numpy,1.735e-17,0,
+narval-a100,channels,ch256,20,256,5,1000,imcoh,metal,not-implemented,,,0,,,,,,,,,'imcoh' has no 'metal' implementation
+narval-a100,channels,ch256,20,256,5,1000,imcoh,cuda_kernel,ok,cuda_kernel,cuda,10,329.3755,195.2253,192.0952,195.7602,2.321,numpy,4.510e-17,0,
+narval-a100,channels,ch256,20,256,5,1000,envcorr,numpy,ok,numpy,cpu,3,2899.2850,2874.8344,2874.7102,2880.6391,2.311,,,,
+narval-a100,channels,ch256,20,256,5,1000,envcorr,numba,ok,numba,cpu,8,399.8265,393.1692,392.5999,395.8940,2.120,numpy,4.441e-16,0,
+narval-a100,channels,ch256,20,256,5,1000,envcorr,torch,ok,torch,cuda,30,94.3475,91.6064,91.1196,92.2096,1.499,numpy,8.882e-16,0,
+narval-a100,channels,ch256,20,256,5,1000,envcorr,metal,not-implemented,,,0,,,,,,,,,'envcorr' has no 'metal' implementation
+narval-a100,channels,ch256,20,256,5,1000,envcorr,cuda_kernel,ok,cuda_kernel,cuda,8,406.7147,244.3212,243.3220,245.0517,2.319,numpy,4.441e-16,0,
+narval-a100,channels,ch256,20,256,5,1000,powcorr,numpy,ok,numpy,cpu,3,2913.2569,2898.5418,2895.6829,2901.6698,2.311,,,,
+narval-a100,channels,ch256,20,256,5,1000,powcorr,numba,ok,numba,cpu,8,490.7801,416.9369,416.1353,417.9596,2.165,numpy,4.441e-16,0,
+narval-a100,channels,ch256,20,256,5,1000,powcorr,torch,ok,torch,cuda,30,93.4591,91.4055,91.1777,91.5807,1.499,numpy,7.772e-16,0,
+narval-a100,channels,ch256,20,256,5,1000,powcorr,metal,not-implemented,,,0,,,,,,,,,'powcorr' has no 'metal' implementation
+narval-a100,channels,ch256,20,256,5,1000,powcorr,cuda_kernel,ok,cuda_kernel,cuda,8,378.4699,227.5789,223.5007,238.5050,2.320,numpy,4.441e-16,0,
+narval-a100,channels,ch256,20,256,5,1000,pli,numpy,host-memory,numpy,cpu,0,,,,,52.318,,,,resident memory 52.3 GiB over the limit 51.2 GiB
+narval-a100,channels,ch256,20,256,5,1000,pli,numba,ok,numba,cpu,3,3140.0966,2623.7107,2621.0595,2634.8628,1.798,,,,
+narval-a100,channels,ch256,20,256,5,1000,pli,torch,ok,torch,cuda,6,622.0619,560.8368,560.0001,561.6542,1.733,numba,1.735e-17,0,
+narval-a100,channels,ch256,20,256,5,1000,pli,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,channels,ch256,20,256,5,1000,pli,cuda_kernel,ok,cuda_kernel,cuda,9,347.9243,211.5388,211.2221,221.0901,2.134,numba,0.000e+00,0,
+narval-a100,channels,ch256,20,256,5,1000,wpli,numpy,host-memory,numpy,cpu,0,,,,,51.646,,,,resident memory 51.6 GiB over the limit 51.2 GiB
+narval-a100,channels,ch256,20,256,5,1000,wpli,numba,ok,numba,cpu,8,837.0234,369.6167,369.3694,370.0833,1.759,,,,
+narval-a100,channels,ch256,20,256,5,1000,wpli,torch,ok,torch,cuda,7,495.2567,433.0711,432.6801,433.3466,1.710,numba,6.245e-17,0,
+narval-a100,channels,ch256,20,256,5,1000,wpli,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,channels,ch256,20,256,5,1000,wpli,cuda_kernel,ok,cuda_kernel,cuda,9,350.1160,206.5296,206.1033,217.3941,2.147,numba,2.776e-17,0,
+narval-a100,channels,ch256,20,256,5,1000,accorr,numpy,timeout,numpy,cpu,0,,,,,2.868,,,,one call took over 60 s
+narval-a100,channels,ch256,20,256,5,1000,accorr,numba,timeout,numba,cpu,0,,,,,2.637,,,,one call took over 60 s
+narval-a100,channels,ch256,20,256,5,1000,accorr,torch,ok,torch,cuda,3,5251.0845,4901.4794,4896.6822,4901.7108,1.827,,,,
+narval-a100,channels,ch256,20,256,5,1000,accorr,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,channels,ch256,20,256,5,1000,accorr,cuda_kernel,ok,cuda_kernel,cuda,3,1080.8349,941.0311,938.2122,942.9661,2.627,,,,
+narval-a100,channels,ch512,20,512,5,1000,plv,numpy,timeout,numpy,cpu,0,,,,,3.718,,,,one call took over 60 s
+narval-a100,channels,ch512,20,512,5,1000,plv,numba,ok,numba,cpu,3,3327.9495,2830.0888,2827.2877,2833.4192,3.418,,,,
+narval-a100,channels,ch512,20,512,5,1000,plv,torch,ok,torch,cuda,12,306.5576,252.1447,249.6598,253.1471,2.898,numba,2.220e-16,0,
+narval-a100,channels,ch512,20,512,5,1000,plv,metal,not-implemented,,,0,,,,,,,,,'plv' has no 'metal' implementation
+narval-a100,channels,ch512,20,512,5,1000,plv,cuda_kernel,ok,cuda_kernel,cuda,3,1093.6518,815.6637,814.8698,815.8504,4.105,numba,3.469e-17,0,
+narval-a100,channels,ch512,20,512,5,1000,ccorr,numpy,ok,numpy,cpu,3,14232.5684,14244.2998,14235.6332,14261.4780,3.700,,,,
+narval-a100,channels,ch512,20,512,5,1000,ccorr,numba,ok,numba,cpu,3,1858.1569,1843.1738,1837.4143,1855.1247,3.521,numpy,1.533e-15,0,
+narval-a100,channels,ch512,20,512,5,1000,ccorr,torch,ok,torch,cuda,13,290.8903,237.7348,237.2179,238.2793,2.956,numpy,8.743e-16,0,
+narval-a100,channels,ch512,20,512,5,1000,ccorr,metal,not-implemented,,,0,,,,,,,,,'ccorr' has no 'metal' implementation
+narval-a100,channels,ch512,20,512,5,1000,ccorr,cuda_kernel,ok,cuda_kernel,cuda,3,1197.6090,918.5663,917.3467,919.3139,4.207,numpy,1.533e-15,0,
+narval-a100,channels,ch512,20,512,5,1000,ccorr,torch_circmean,ok,torch_circmean,cuda,3,3460.8267,3463.1419,3461.1998,3463.5906,3.702,numpy,6.661e-16,0,
+narval-a100,channels,ch512,20,512,5,1000,coh,numpy,timeout,numpy,cpu,0,,,,,3.335,,,,one call took over 60 s
+narval-a100,channels,ch512,20,512,5,1000,coh,numba,ok,numba,cpu,3,1776.2751,1354.3872,1348.3291,1357.2342,2.991,,,,
+narval-a100,channels,ch512,20,512,5,1000,coh,torch,ok,torch,cuda,12,340.8515,250.1435,246.7582,251.1104,2.875,numba,4.441e-16,0,
+narval-a100,channels,ch512,20,512,5,1000,coh,metal,not-implemented,,,0,,,,,,,,,'coh' has no 'metal' implementation
+narval-a100,channels,ch512,20,512,5,1000,coh,cuda_kernel,ok,cuda_kernel,cuda,4,807.9123,531.9102,529.4610,534.3071,3.477,numba,2.776e-17,0,
+narval-a100,channels,ch512,20,512,5,1000,imcoh,numpy,timeout,numpy,cpu,0,,,,,3.314,,,,one call took over 60 s
+narval-a100,channels,ch512,20,512,5,1000,imcoh,numba,ok,numba,cpu,3,1760.1111,1308.0708,1307.3060,1315.3457,2.994,,,,
+narval-a100,channels,ch512,20,512,5,1000,imcoh,torch,ok,torch,cuda,13,340.6483,238.5649,237.2266,238.8093,2.919,numba,4.857e-17,0,
+narval-a100,channels,ch512,20,512,5,1000,imcoh,metal,not-implemented,,,0,,,,,,,,,'imcoh' has no 'metal' implementation
+narval-a100,channels,ch512,20,512,5,1000,imcoh,cuda_kernel,ok,cuda_kernel,cuda,4,784.4982,501.6505,501.2143,501.7388,3.428,numba,2.082e-17,0,
+narval-a100,channels,ch512,20,512,5,1000,envcorr,numpy,ok,numpy,cpu,3,11112.7075,11123.0028,11117.3475,11127.0792,3.525,,,,
+narval-a100,channels,ch512,20,512,5,1000,envcorr,numba,ok,numba,cpu,3,1378.0696,1364.9419,1361.3900,1379.1582,3.139,numpy,4.441e-16,0,
+narval-a100,channels,ch512,20,512,5,1000,envcorr,torch,ok,torch,cuda,13,248.4925,230.6088,230.3273,231.3747,2.983,numpy,8.882e-16,0,
+narval-a100,channels,ch512,20,512,5,1000,envcorr,metal,not-implemented,,,0,,,,,,,,,'envcorr' has no 'metal' implementation
+narval-a100,channels,ch512,20,512,5,1000,envcorr,cuda_kernel,ok,cuda_kernel,cuda,3,1080.0117,786.4897,786.3108,786.6415,3.443,numpy,4.441e-16,0,
+narval-a100,channels,ch512,20,512,5,1000,powcorr,numpy,ok,numpy,cpu,3,11175.1540,11167.9880,11157.5041,11180.8498,3.568,,,,
+narval-a100,channels,ch512,20,512,5,1000,powcorr,numba,ok,numba,cpu,3,1420.6906,1409.7762,1409.5795,1410.0086,3.186,numpy,5.551e-16,0,
+narval-a100,channels,ch512,20,512,5,1000,powcorr,torch,ok,torch,cuda,13,255.3547,230.5818,230.3244,230.8712,3.025,numpy,8.882e-16,0,
+narval-a100,channels,ch512,20,512,5,1000,powcorr,metal,not-implemented,,,0,,,,,,,,,'powcorr' has no 'metal' implementation
+narval-a100,channels,ch512,20,512,5,1000,powcorr,cuda_kernel,ok,cuda_kernel,cuda,4,942.6553,623.2579,622.4143,623.9468,3.560,numpy,5.551e-16,0,
+narval-a100,channels,ch512,20,512,5,1000,pli,numpy,host-memory,numpy,cpu,0,,,,,51.512,,,,resident memory 51.5 GiB over the limit 51.2 GiB
+narval-a100,channels,ch512,20,512,5,1000,pli,numba,ok,numba,cpu,3,10806.2664,10352.1270,10339.9955,10354.0957,2.903,,,,
+narval-a100,channels,ch512,20,512,5,1000,pli,torch,ok,torch,cuda,3,2134.1614,2075.8899,2073.0820,2076.5756,2.892,numba,2.082e-17,0,
+narval-a100,channels,ch512,20,512,5,1000,pli,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,channels,ch512,20,512,5,1000,pli,cuda_kernel,ok,cuda_kernel,cuda,4,844.0749,554.7452,553.8677,555.6218,3.405,numba,0.000e+00,0,
+narval-a100,channels,ch512,20,512,5,1000,wpli,numpy,host-memory,numpy,cpu,0,,,,,51.640,,,,resident memory 51.6 GiB over the limit 51.2 GiB
+narval-a100,channels,ch512,20,512,5,1000,wpli,numba,ok,numba,cpu,3,1789.7757,1340.2807,1339.7067,1360.6767,2.934,,,,
+narval-a100,channels,ch512,20,512,5,1000,wpli,torch,gpu-memory,torch,cuda,0,,,,,2.475,,,,"OutOfMemoryError: CUDA out of memory. Tried to allocate 9.77 GiB. GPU 0 has a total capacity of 39.49 GiB of which 8.33 GiB is free. Process 2817241 has 418.00 MiB memory in use. Including non-PyTorch memory, this process has 30.74 GiB memory in use. Of the allocated memory 20.51 GiB is allocated by PyTorch, and 9.75 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is"
+narval-a100,channels,ch512,20,512,5,1000,wpli,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,channels,ch512,20,512,5,1000,wpli,cuda_kernel,ok,cuda_kernel,cuda,4,850.7487,553.7015,552.9590,554.2595,3.436,numba,4.163e-17,0,
+narval-a100,channels,ch512,20,512,5,1000,accorr,numpy,not-run,,,0,,,,,,,,,timed out at a smaller size of this axis
+narval-a100,channels,ch512,20,512,5,1000,accorr,numba,not-run,,,0,,,,,,,,,timed out at a smaller size of this axis
+narval-a100,channels,ch512,20,512,5,1000,accorr,torch,ok,torch,cuda,3,17157.2624,17039.0286,17036.0673,17067.7028,3.066,,,,
+narval-a100,channels,ch512,20,512,5,1000,accorr,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,channels,ch512,20,512,5,1000,accorr,cuda_kernel,ok,cuda_kernel,cuda,3,2287.1005,2015.1226,2012.0820,2015.8238,4.262,,,,
+narval-a100,volume,vol10x256,10,128,5,256,plv,numpy,ok,numpy,cpu,5,678.8913,679.5026,678.8843,680.1474,1.190,,,,
+narval-a100,volume,vol10x256,10,128,5,256,plv,numba,ok,numba,cpu,30,55.9384,30.5601,30.2356,30.9589,1.178,numpy,2.220e-16,0,
+narval-a100,volume,vol10x256,10,128,5,256,plv,torch,ok,torch,cuda,30,6.2875,6.4095,6.1989,7.0547,1.178,numpy,2.220e-16,0,
+narval-a100,volume,vol10x256,10,128,5,256,plv,metal,not-implemented,,,0,,,,,,,,,'plv' has no 'metal' implementation
+narval-a100,volume,vol10x256,10,128,5,256,plv,cuda_kernel,ok,cuda_kernel,cuda,30,32.0266,17.8901,17.6553,18.1240,1.195,numpy,2.220e-16,0,
+narval-a100,volume,vol10x256,10,128,5,256,ccorr,numpy,ok,numpy,cpu,18,202.1378,175.6705,174.9521,176.0663,1.224,,,,
+narval-a100,volume,vol10x256,10,128,5,256,ccorr,numba,ok,numba,cpu,30,42.1060,22.9643,22.6821,25.0140,1.224,numpy,2.914e-16,0,
+narval-a100,volume,vol10x256,10,128,5,256,ccorr,torch,ok,torch,cuda,30,13.1231,5.9232,5.7185,6.0875,1.224,numpy,5.551e-16,0,
+narval-a100,volume,vol10x256,10,128,5,256,ccorr,metal,not-implemented,,,0,,,,,,,,,'ccorr' has no 'metal' implementation
+narval-a100,volume,vol10x256,10,128,5,256,ccorr,cuda_kernel,ok,cuda_kernel,cuda,30,47.5473,19.6459,19.5312,19.7696,1.242,numpy,2.914e-16,0,
+narval-a100,volume,vol10x256,10,128,5,256,ccorr,torch_circmean,ok,torch_circmean,cuda,28,110.2629,104.9498,104.6677,105.8597,1.224,numpy,6.661e-16,0,
+narval-a100,volume,vol10x256,10,128,5,256,coh,numpy,ok,numpy,cpu,5,671.2154,670.0189,669.9525,671.1753,1.230,,,,
+narval-a100,volume,vol10x256,10,128,5,256,coh,numba,ok,numba,cpu,30,74.8624,14.2596,14.1991,14.4185,1.230,numpy,4.441e-16,0,
+narval-a100,volume,vol10x256,10,128,5,256,coh,torch,ok,torch,cuda,30,8.2721,6.1721,6.1066,6.3206,1.230,numpy,4.441e-16,0,
+narval-a100,volume,vol10x256,10,128,5,256,coh,metal,not-implemented,,,0,,,,,,,,,'coh' has no 'metal' implementation
+narval-a100,volume,vol10x256,10,128,5,256,coh,cuda_kernel,ok,cuda_kernel,cuda,30,24.7936,10.8860,10.8098,11.0431,1.248,numpy,4.441e-16,0,
+narval-a100,volume,vol10x256,10,128,5,256,imcoh,numpy,ok,numpy,cpu,5,669.8622,669.6298,668.8627,670.0116,1.236,,,,
+narval-a100,volume,vol10x256,10,128,5,256,imcoh,numba,ok,numba,cpu,30,32.3119,13.7559,13.6973,14.7965,1.236,numpy,6.939e-17,0,
+narval-a100,volume,vol10x256,10,128,5,256,imcoh,torch,ok,torch,cuda,30,7.7666,6.1606,5.9854,6.5964,1.236,numpy,3.469e-17,0,
+narval-a100,volume,vol10x256,10,128,5,256,imcoh,metal,not-implemented,,,0,,,,,,,,,'imcoh' has no 'metal' implementation
+narval-a100,volume,vol10x256,10,128,5,256,imcoh,cuda_kernel,ok,cuda_kernel,cuda,30,24.3146,11.2786,11.0052,11.7270,1.254,numpy,5.551e-17,0,
+narval-a100,volume,vol10x256,10,128,5,256,envcorr,numpy,ok,numpy,cpu,30,78.5886,77.0114,76.6920,77.2564,1.236,,,,
+narval-a100,volume,vol10x256,10,128,5,256,envcorr,numba,ok,numba,cpu,30,33.9642,14.7174,14.4376,15.1586,1.236,numpy,4.441e-16,0,
+narval-a100,volume,vol10x256,10,128,5,256,envcorr,torch,ok,torch,cuda,30,6.3893,5.8335,5.7814,5.9356,1.236,numpy,6.661e-16,0,
+narval-a100,volume,vol10x256,10,128,5,256,envcorr,metal,not-implemented,,,0,,,,,,,,,'envcorr' has no 'metal' implementation
+narval-a100,volume,vol10x256,10,128,5,256,envcorr,cuda_kernel,ok,cuda_kernel,cuda,30,26.4091,12.8418,12.7089,12.9234,1.254,numpy,4.441e-16,0,
+narval-a100,volume,vol10x256,10,128,5,256,powcorr,numpy,ok,numpy,cpu,30,81.9944,77.8927,77.7647,78.0942,1.237,,,,
+narval-a100,volume,vol10x256,10,128,5,256,powcorr,numba,ok,numba,cpu,30,22.9183,16.4829,16.3037,16.6670,1.237,numpy,2.220e-16,0,
+narval-a100,volume,vol10x256,10,128,5,256,powcorr,torch,ok,torch,cuda,30,7.0778,6.0135,5.9258,6.1489,1.237,numpy,6.661e-16,0,
+narval-a100,volume,vol10x256,10,128,5,256,powcorr,metal,not-implemented,,,0,,,,,,,,,'powcorr' has no 'metal' implementation
+narval-a100,volume,vol10x256,10,128,5,256,powcorr,cuda_kernel,ok,cuda_kernel,cuda,30,29.0847,12.8895,12.8007,13.0194,1.254,numpy,2.220e-16,0,
+narval-a100,volume,vol10x256,10,128,5,256,pli,numpy,ok,numpy,cpu,3,2876.1830,2913.9460,2905.9248,2916.3598,9.045,,,,
+narval-a100,volume,vol10x256,10,128,5,256,pli,numba,ok,numba,cpu,30,91.1972,85.4487,85.2550,85.6099,1.243,numpy,0.000e+00,0,
+narval-a100,volume,vol10x256,10,128,5,256,pli,torch,ok,torch,cuda,30,27.4793,21.4103,20.6512,21.8981,1.243,numpy,0.000e+00,0,
+narval-a100,volume,vol10x256,10,128,5,256,pli,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,volume,vol10x256,10,128,5,256,pli,cuda_kernel,ok,cuda_kernel,cuda,30,24.0628,10.7519,10.6854,10.8118,1.261,numpy,0.000e+00,0,
+narval-a100,volume,vol10x256,10,128,5,256,wpli,numpy,ok,numpy,cpu,3,3107.2455,3080.6409,3066.8179,3086.4660,8.997,,,,
+narval-a100,volume,vol10x256,10,128,5,256,wpli,numba,ok,numba,cpu,30,14.0912,13.9879,13.9010,14.0578,1.243,numpy,9.714e-17,0,
+narval-a100,volume,vol10x256,10,128,5,256,wpli,torch,ok,torch,cuda,30,19.7560,17.5421,17.1029,17.7001,1.243,numpy,5.551e-17,0,
+narval-a100,volume,vol10x256,10,128,5,256,wpli,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,volume,vol10x256,10,128,5,256,wpli,cuda_kernel,ok,cuda_kernel,cuda,30,23.6196,10.4489,10.3845,10.5612,1.261,numpy,1.110e-16,0,
+narval-a100,volume,vol10x256,10,128,5,256,accorr,numpy,ok,numpy,cpu,3,4678.1794,4680.3519,4673.7854,4685.2915,1.304,,,,
+narval-a100,volume,vol10x256,10,128,5,256,accorr,numba,ok,numba,cpu,3,1926.8777,1917.6219,1916.7011,1922.8865,1.304,numpy,6.661e-16,0,
+narval-a100,volume,vol10x256,10,128,5,256,accorr,torch,ok,torch,cuda,30,23.3107,20.9727,20.8374,21.0910,1.243,numpy,4.441e-16,0,
+narval-a100,volume,vol10x256,10,128,5,256,accorr,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,volume,vol10x256,10,128,5,256,accorr,cuda_kernel,ok,cuda_kernel,cuda,30,73.3834,53.3670,53.0847,53.6700,1.301,numpy,4.441e-16,0,
+narval-a100,volume,vol40x512,40,128,5,512,plv,numpy,ok,numpy,cpu,3,5559.8184,5556.9538,5556.3513,5561.4847,1.981,,,,
+narval-a100,volume,vol40x512,40,128,5,512,plv,numba,ok,numba,cpu,12,326.3964,300.6742,271.0507,327.1507,1.984,numpy,2.220e-16,0,
+narval-a100,volume,vol40x512,40,128,5,512,plv,torch,ok,torch,cuda,30,47.2445,47.3199,46.9900,48.7319,1.493,numpy,2.220e-16,0,
+narval-a100,volume,vol40x512,40,128,5,512,plv,metal,not-implemented,,,0,,,,,,,,,'plv' has no 'metal' implementation
+narval-a100,volume,vol40x512,40,128,5,512,plv,cuda_kernel,ok,cuda_kernel,cuda,13,243.5015,172.5935,171.9077,176.0511,2.108,numpy,2.220e-16,0,
+narval-a100,volume,vol40x512,40,128,5,512,ccorr,numpy,ok,numpy,cpu,3,1556.0424,1548.1169,1545.3077,1551.0615,1.979,,,,
+narval-a100,volume,vol40x512,40,128,5,512,ccorr,numba,ok,numba,cpu,15,224.4998,204.2814,203.3450,204.6833,2.005,numpy,3.123e-16,0,
+narval-a100,volume,vol40x512,40,128,5,512,ccorr,torch,ok,torch,cuda,30,49.2685,45.9873,45.3603,49.9307,1.518,numpy,4.441e-16,0,
+narval-a100,volume,vol40x512,40,128,5,512,ccorr,metal,not-implemented,,,0,,,,,,,,,'ccorr' has no 'metal' implementation
+narval-a100,volume,vol40x512,40,128,5,512,ccorr,cuda_kernel,ok,cuda_kernel,cuda,12,261.6113,188.8015,188.5173,189.0407,2.083,numpy,3.053e-16,0,
+narval-a100,volume,vol40x512,40,128,5,512,ccorr,torch_circmean,ok,torch_circmean,cuda,4,881.5199,876.0981,875.2978,876.8448,1.979,numpy,4.441e-16,0,
+narval-a100,volume,vol40x512,40,128,5,512,coh,numpy,ok,numpy,cpu,3,5579.6226,5563.8799,5562.5212,5569.6040,1.933,,,,
+narval-a100,volume,vol40x512,40,128,5,512,coh,numba,ok,numba,cpu,27,112.4463,114.7090,113.0600,119.0530,1.689,numpy,2.220e-16,0,
+narval-a100,volume,vol40x512,40,128,5,512,coh,torch,ok,torch,cuda,30,53.4350,47.7566,47.3439,50.1290,1.518,numpy,2.220e-16,0,
+narval-a100,volume,vol40x512,40,128,5,512,coh,metal,not-implemented,,,0,,,,,,,,,'coh' has no 'metal' implementation
+narval-a100,volume,vol40x512,40,128,5,512,coh,cuda_kernel,ok,cuda_kernel,cuda,19,163.8165,95.4483,95.1526,100.2850,1.902,numpy,2.220e-16,0,
+narval-a100,volume,vol40x512,40,128,5,512,imcoh,numpy,ok,numpy,cpu,3,5574.9959,5574.0665,5570.7532,5578.3061,1.982,,,,
+narval-a100,volume,vol40x512,40,128,5,512,imcoh,numba,ok,numba,cpu,28,121.7002,110.9522,110.5220,115.3102,1.713,numpy,3.816e-17,0,
+narval-a100,volume,vol40x512,40,128,5,512,imcoh,torch,ok,torch,cuda,30,50.6400,47.7191,45.7878,49.0770,1.542,numpy,2.082e-17,0,
+narval-a100,volume,vol40x512,40,128,5,512,imcoh,metal,not-implemented,,,0,,,,,,,,,'imcoh' has no 'metal' implementation
+narval-a100,volume,vol40x512,40,128,5,512,imcoh,cuda_kernel,ok,cuda_kernel,cuda,19,164.7246,94.8044,80.8392,95.3457,1.952,numpy,3.469e-17,0,
+narval-a100,volume,vol40x512,40,128,5,512,envcorr,numpy,ok,numpy,cpu,4,753.0275,746.6744,743.9695,749.5437,1.908,,,,
+narval-a100,volume,vol40x512,40,128,5,512,envcorr,numba,ok,numba,cpu,24,133.8412,132.5211,130.7647,134.5996,1.811,numpy,2.220e-16,0,
+narval-a100,volume,vol40x512,40,128,5,512,envcorr,torch,ok,torch,cuda,30,49.9461,45.2442,44.4348,49.1098,1.566,numpy,5.551e-16,0,
+narval-a100,volume,vol40x512,40,128,5,512,envcorr,metal,not-implemented,,,0,,,,,,,,,'envcorr' has no 'metal' implementation
+narval-a100,volume,vol40x512,40,128,5,512,envcorr,cuda_kernel,ok,cuda_kernel,cuda,17,192.0870,111.1157,110.8867,111.2833,1.927,numpy,2.220e-16,0,
+narval-a100,volume,vol40x512,40,128,5,512,powcorr,numpy,ok,numpy,cpu,4,757.4340,759.4440,754.7723,764.5928,1.811,,,,
+narval-a100,volume,vol40x512,40,128,5,512,powcorr,numba,ok,numba,cpu,18,178.1580,144.8826,144.5660,145.1118,1.811,numpy,2.220e-16,0,
+narval-a100,volume,vol40x512,40,128,5,512,powcorr,torch,ok,torch,cuda,30,48.7063,44.8566,44.5128,46.2679,1.518,numpy,4.441e-16,0,
+narval-a100,volume,vol40x512,40,128,5,512,powcorr,metal,not-implemented,,,0,,,,,,,,,'powcorr' has no 'metal' implementation
+narval-a100,volume,vol40x512,40,128,5,512,powcorr,cuda_kernel,ok,cuda_kernel,cuda,17,189.8346,111.0903,110.7129,111.4462,1.927,numpy,2.220e-16,0,
+narval-a100,volume,vol40x512,40,128,5,512,pli,numpy,host-memory,numpy,cpu,0,,,,,51.378,,,,resident memory 51.4 GiB over the limit 51.2 GiB
+narval-a100,volume,vol40x512,40,128,5,512,pli,numba,ok,numba,cpu,4,1120.6446,690.6694,683.7753,698.4562,1.389,,,,
+narval-a100,volume,vol40x512,40,128,5,512,pli,torch,ok,torch,cuda,17,250.9761,165.6948,164.8063,169.7264,1.389,numba,0.000e+00,0,
+narval-a100,volume,vol40x512,40,128,5,512,pli,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,volume,vol40x512,40,128,5,512,pli,cuda_kernel,ok,cuda_kernel,cuda,19,174.8200,96.6860,95.9139,99.3508,1.607,numba,0.000e+00,0,
+narval-a100,volume,vol40x512,40,128,5,512,wpli,numpy,host-memory,numpy,cpu,0,,,,,51.874,,,,resident memory 51.9 GiB over the limit 51.2 GiB
+narval-a100,volume,vol40x512,40,128,5,512,wpli,numba,ok,numba,cpu,24,581.4878,127.6364,126.5629,129.1530,1.360,,,,
+narval-a100,volume,vol40x512,40,128,5,512,wpli,torch,ok,torch,cuda,19,228.1757,148.6696,148.1060,149.0215,1.336,numba,5.551e-17,0,
+narval-a100,volume,vol40x512,40,128,5,512,wpli,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,volume,vol40x512,40,128,5,512,wpli,cuda_kernel,ok,cuda_kernel,cuda,17,182.3306,106.5858,106.2648,108.9895,1.551,numba,4.163e-17,0,
+narval-a100,volume,vol40x512,40,128,5,512,accorr,numpy,ok,numpy,cpu,3,36562.0567,36330.1823,36308.9687,36444.2818,2.084,,,,
+narval-a100,volume,vol40x512,40,128,5,512,accorr,numba,ok,numba,cpu,3,15533.2276,15527.1502,15507.4826,15552.5805,2.054,numpy,6.661e-16,0,
+narval-a100,volume,vol40x512,40,128,5,512,accorr,torch,ok,torch,cuda,3,1225.4538,1120.4757,1119.2598,1122.9995,1.505,numpy,2.220e-16,0,
+narval-a100,volume,vol40x512,40,128,5,512,accorr,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,volume,vol40x512,40,128,5,512,accorr,cuda_kernel,ok,cuda_kernel,cuda,6,549.2966,471.6869,471.3262,471.7021,1.884,numpy,4.441e-16,0,
+narval-a100,volume,vol100x1000,100,128,5,1000,plv,numpy,ok,numpy,cpu,3,27393.1106,27558.5478,27541.2903,27571.3563,4.205,,,,
+narval-a100,volume,vol100x1000,100,128,5,1000,plv,numba,ok,numba,cpu,3,1442.5511,1168.2871,1160.6140,1171.7793,4.165,numpy,1.110e-16,0,
+narval-a100,volume,vol100x1000,100,128,5,1000,plv,torch,ok,torch,cuda,15,211.3613,209.9785,209.8040,210.3413,3.135,numpy,1.110e-16,0,
+narval-a100,volume,vol100x1000,100,128,5,1000,plv,metal,not-implemented,,,0,,,,,,,,,'plv' has no 'metal' implementation
+narval-a100,volume,vol100x1000,100,128,5,1000,plv,cuda_kernel,ok,cuda_kernel,cuda,3,1044.6120,775.4349,771.2318,776.0227,4.943,numpy,1.110e-16,0,
+narval-a100,volume,vol100x1000,100,128,5,1000,ccorr,numpy,ok,numpy,cpu,3,7715.3285,7713.7824,7709.3332,7719.1360,4.427,,,,
+narval-a100,volume,vol100x1000,100,128,5,1000,ccorr,numba,ok,numba,cpu,4,921.2250,905.4164,904.2847,907.6260,4.165,numpy,5.516e-16,0,
+narval-a100,volume,vol100x1000,100,128,5,1000,ccorr,torch,ok,torch,cuda,15,210.1850,202.2789,202.0535,202.8902,3.138,numpy,3.331e-16,0,
+narval-a100,volume,vol100x1000,100,128,5,1000,ccorr,metal,not-implemented,,,0,,,,,,,,,'ccorr' has no 'metal' implementation
+narval-a100,volume,vol100x1000,100,128,5,1000,ccorr,cuda_kernel,ok,cuda_kernel,cuda,3,1091.4726,812.0102,808.9463,812.1528,4.946,numpy,5.516e-16,0,
+narval-a100,volume,vol100x1000,100,128,5,1000,ccorr,torch_circmean,ok,torch_circmean,cuda,3,4244.5387,4234.2533,4233.1815,4235.4717,4.425,numpy,3.331e-16,0,
+narval-a100,volume,vol100x1000,100,128,5,1000,coh,numpy,ok,numpy,cpu,3,27658.6524,27511.7459,27470.4055,27564.4772,4.212,,,,
+narval-a100,volume,vol100x1000,100,128,5,1000,coh,numba,ok,numba,cpu,7,486.5126,583.0412,476.3208,608.4907,3.098,numpy,2.220e-16,0,
+narval-a100,volume,vol100x1000,100,128,5,1000,coh,torch,ok,torch,cuda,14,217.8819,209.6504,209.0890,210.8312,3.138,numpy,2.220e-16,0,
+narval-a100,volume,vol100x1000,100,128,5,1000,coh,metal,not-implemented,,,0,,,,,,,,,'coh' has no 'metal' implementation
+narval-a100,volume,vol100x1000,100,128,5,1000,coh,cuda_kernel,ok,cuda_kernel,cuda,5,663.6060,395.2659,393.8602,395.6651,3.995,numpy,2.220e-16,0,
+narval-a100,volume,vol100x1000,100,128,5,1000,imcoh,numpy,ok,numpy,cpu,3,27376.1277,27654.3050,27559.6956,27670.1317,4.213,,,,
+narval-a100,volume,vol100x1000,100,128,5,1000,imcoh,numba,ok,numba,cpu,7,493.9507,466.8387,464.9371,488.5707,3.138,numpy,4.163e-17,0,
+narval-a100,volume,vol100x1000,100,128,5,1000,imcoh,torch,ok,torch,cuda,15,210.4090,203.6579,202.9151,203.7943,3.138,numpy,1.735e-17,0,
+narval-a100,volume,vol100x1000,100,128,5,1000,imcoh,metal,not-implemented,,,0,,,,,,,,,'imcoh' has no 'metal' implementation
+narval-a100,volume,vol100x1000,100,128,5,1000,imcoh,cuda_kernel,ok,cuda_kernel,cuda,5,659.6290,398.8526,398.4533,399.1064,3.995,numpy,4.163e-17,0,
+narval-a100,volume,vol100x1000,100,128,5,1000,envcorr,numpy,ok,numpy,cpu,3,3852.5007,3847.9825,3845.6633,3848.2345,4.031,,,,
+narval-a100,volume,vol100x1000,100,128,5,1000,envcorr,numba,ok,numba,cpu,6,691.9884,573.5454,572.5547,574.9117,3.554,numpy,2.220e-16,0,
+narval-a100,volume,vol100x1000,100,128,5,1000,envcorr,torch,ok,torch,cuda,15,201.8813,198.6911,198.4874,199.6222,2.922,numpy,3.331e-16,0,
+narval-a100,volume,vol100x1000,100,128,5,1000,envcorr,metal,not-implemented,,,0,,,,,,,,,'envcorr' has no 'metal' implementation
+narval-a100,volume,vol100x1000,100,128,5,1000,envcorr,cuda_kernel,ok,cuda_kernel,cuda,5,738.8872,449.6695,449.5726,450.6512,3.995,numpy,2.220e-16,0,
+narval-a100,volume,vol100x1000,100,128,5,1000,powcorr,numpy,ok,numpy,cpu,3,3907.1895,3910.4429,3908.5968,3911.9741,3.986,,,,
+narval-a100,volume,vol100x1000,100,128,5,1000,powcorr,numba,ok,numba,cpu,5,681.0188,631.6184,631.1562,642.6882,3.554,numpy,2.220e-16,0,
+narval-a100,volume,vol100x1000,100,128,5,1000,powcorr,torch,ok,torch,cuda,15,202.9583,200.6002,200.2415,201.0383,3.138,numpy,3.331e-16,0,
+narval-a100,volume,vol100x1000,100,128,5,1000,powcorr,metal,not-implemented,,,0,,,,,,,,,'powcorr' has no 'metal' implementation
+narval-a100,volume,vol100x1000,100,128,5,1000,powcorr,cuda_kernel,ok,cuda_kernel,cuda,5,719.8563,443.8725,443.1634,444.1099,3.995,numpy,2.220e-16,0,
+narval-a100,volume,vol100x1000,100,128,5,1000,pli,numpy,host-memory,numpy,cpu,0,,,,,52.320,,,,resident memory 52.3 GiB over the limit 51.2 GiB
+narval-a100,volume,vol100x1000,100,128,5,1000,pli,numba,ok,numba,cpu,3,3707.6861,3196.8496,3095.6578,3266.1831,2.906,,,,
+narval-a100,volume,vol100x1000,100,128,5,1000,pli,torch,ok,torch,cuda,4,836.1058,775.0905,774.4283,775.6082,2.838,numba,6.939e-18,0,
+narval-a100,volume,vol100x1000,100,128,5,1000,pli,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,volume,vol100x1000,100,128,5,1000,pli,cuda_kernel,ok,cuda_kernel,cuda,5,720.9571,414.4848,414.0791,416.8367,3.817,numba,0.000e+00,0,
+narval-a100,volume,vol100x1000,100,128,5,1000,wpli,numpy,host-memory,numpy,cpu,0,,,,,51.332,,,,resident memory 51.3 GiB over the limit 51.2 GiB
+narval-a100,volume,vol100x1000,100,128,5,1000,wpli,numba,ok,numba,cpu,7,939.1662,477.1979,476.8916,482.7248,2.915,,,,
+narval-a100,volume,vol100x1000,100,128,5,1000,wpli,torch,ok,torch,cuda,5,714.9773,630.5048,630.4060,631.2554,2.973,numba,4.163e-17,0,
+narval-a100,volume,vol100x1000,100,128,5,1000,wpli,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,volume,vol100x1000,100,128,5,1000,wpli,cuda_kernel,ok,cuda_kernel,cuda,5,678.9151,401.5527,401.1204,402.6436,3.833,numba,2.776e-17,0,
+narval-a100,volume,vol100x1000,100,128,5,1000,accorr,numpy,timeout,numpy,cpu,0,,,,,5.032,,,,one call took over 60 s
+narval-a100,volume,vol100x1000,100,128,5,1000,accorr,numba,timeout,numba,cpu,0,,,,,4.785,,,,one call took over 60 s
+narval-a100,volume,vol100x1000,100,128,5,1000,accorr,torch,ok,torch,cuda,3,1779.2388,1413.8317,1412.8148,1415.4811,3.083,,,,
+narval-a100,volume,vol100x1000,100,128,5,1000,accorr,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,volume,vol100x1000,100,128,5,1000,accorr,cuda_kernel,ok,cuda_kernel,cuda,3,2472.2443,2201.3650,2198.6192,2205.5364,4.878,,,,
+narval-a100,volume,vol200x2000,200,128,5,2000,plv,numpy,timeout,numpy,cpu,0,,,,,14.296,,,,one call took over 60 s
+narval-a100,volume,vol200x2000,200,128,5,2000,plv,numba,ok,numba,cpu,3,5274.4295,4455.7068,4453.0535,4456.7596,14.232,,,,
+narval-a100,volume,vol200x2000,200,128,5,2000,plv,torch,ok,torch,cuda,4,807.5295,773.7402,773.6390,774.3464,8.564,numba,2.220e-16,0,
+narval-a100,volume,vol200x2000,200,128,5,2000,plv,metal,not-implemented,,,0,,,,,,,,,'plv' has no 'metal' implementation
+narval-a100,volume,vol200x2000,200,128,5,2000,plv,cuda_kernel,ok,cuda_kernel,cuda,3,4214.0978,3144.4716,3139.8252,3154.7287,16.289,numba,1.388e-17,0,
+narval-a100,volume,vol200x2000,200,128,5,2000,ccorr,numpy,ok,numpy,cpu,3,30943.1880,30941.7807,30923.0829,30952.9110,14.378,,,,
+narval-a100,volume,vol200x2000,200,128,5,2000,ccorr,numba,ok,numba,cpu,3,3585.1600,3485.5053,3464.9183,3487.5830,14.385,numpy,2.220e-16,0,
+narval-a100,volume,vol200x2000,200,128,5,2000,ccorr,torch,ok,torch,cuda,5,784.8086,734.3538,719.0285,738.3266,8.942,numpy,2.220e-16,0,
+narval-a100,volume,vol200x2000,200,128,5,2000,ccorr,metal,not-implemented,,,0,,,,,,,,,'ccorr' has no 'metal' implementation
+narval-a100,volume,vol200x2000,200,128,5,2000,ccorr,cuda_kernel,ok,cuda_kernel,cuda,3,4417.8660,3359.0021,3356.3597,3362.3876,16.391,numpy,2.220e-16,0,
+narval-a100,volume,vol200x2000,200,128,5,2000,ccorr,torch_circmean,ok,torch_circmean,cuda,3,16844.2185,16830.6268,16817.6508,16843.5523,14.384,numpy,3.331e-16,0,
+narval-a100,volume,vol200x2000,200,128,5,2000,coh,numpy,timeout,numpy,cpu,0,,,,,12.457,,,,one call took over 60 s
+narval-a100,volume,vol200x2000,200,128,5,2000,coh,numba,ok,numba,cpu,3,2198.4216,1753.6652,1751.9252,1760.2910,8.919,,,,
+narval-a100,volume,vol200x2000,200,128,5,2000,coh,torch,ok,torch,cuda,4,859.9397,763.4374,762.4954,765.8734,8.724,numba,2.220e-16,0,
+narval-a100,volume,vol200x2000,200,128,5,2000,coh,metal,not-implemented,,,0,,,,,,,,,'coh' has no 'metal' implementation
+narval-a100,volume,vol200x2000,200,128,5,2000,coh,cuda_kernel,ok,cuda_kernel,cuda,3,2689.7106,1587.9553,1587.7600,1588.0941,12.554,numba,1.735e-17,0,
+narval-a100,volume,vol200x2000,200,128,5,2000,imcoh,numpy,timeout,numpy,cpu,0,,,,,11.741,,,,one call took over 60 s
+narval-a100,volume,vol200x2000,200,128,5,2000,imcoh,numba,ok,numba,cpu,3,2178.0717,1700.1958,1698.3305,1750.6879,8.892,,,,
+narval-a100,volume,vol200x2000,200,128,5,2000,imcoh,torch,ok,torch,cuda,4,833.3178,746.8963,746.0617,747.8703,8.879,numba,2.776e-17,0,
+narval-a100,volume,vol200x2000,200,128,5,2000,imcoh,metal,not-implemented,,,0,,,,,,,,,'imcoh' has no 'metal' implementation
+narval-a100,volume,vol200x2000,200,128,5,2000,imcoh,cuda_kernel,ok,cuda_kernel,cuda,3,2701.6486,1618.8579,1618.5661,1619.6566,12.561,numba,1.214e-17,0,
+narval-a100,volume,vol200x2000,200,128,5,2000,envcorr,numpy,ok,numpy,cpu,3,15570.6259,15567.8083,15559.8531,15582.6118,12.607,,,,
+narval-a100,volume,vol200x2000,200,128,5,2000,envcorr,numba,ok,numba,cpu,3,2151.9811,2171.4943,2167.0233,2212.2430,10.697,numpy,2.220e-16,0,
+narval-a100,volume,vol200x2000,200,128,5,2000,envcorr,torch,ok,torch,cuda,5,736.7335,728.9813,728.2967,729.0650,8.941,numpy,3.331e-16,0,
+narval-a100,volume,vol200x2000,200,128,5,2000,envcorr,metal,not-implemented,,,0,,,,,,,,,'envcorr' has no 'metal' implementation
+narval-a100,volume,vol200x2000,200,128,5,2000,envcorr,cuda_kernel,ok,cuda_kernel,cuda,3,2932.7975,1868.0653,1867.3943,1868.2068,12.577,numpy,2.220e-16,0,
+narval-a100,volume,vol200x2000,200,128,5,2000,powcorr,numpy,ok,numpy,cpu,3,15809.5946,15805.3972,15804.9793,15812.4292,12.655,,,,
+narval-a100,volume,vol200x2000,200,128,5,2000,powcorr,numba,ok,numba,cpu,3,2388.9815,2380.3403,2378.2722,2385.2155,12.489,numpy,2.220e-16,0,
+narval-a100,volume,vol200x2000,200,128,5,2000,powcorr,torch,ok,torch,cuda,5,755.5194,733.6614,733.5608,734.1254,8.964,numpy,3.331e-16,0,
+narval-a100,volume,vol200x2000,200,128,5,2000,powcorr,metal,not-implemented,,,0,,,,,,,,,'powcorr' has no 'metal' implementation
+narval-a100,volume,vol200x2000,200,128,5,2000,powcorr,cuda_kernel,ok,cuda_kernel,cuda,3,2958.5865,1851.7006,1851.5838,1852.1005,12.624,numpy,2.220e-16,0,
+narval-a100,volume,vol200x2000,200,128,5,2000,pli,numpy,host-memory,numpy,cpu,0,,,,,51.838,,,,resident memory 51.8 GiB over the limit 51.2 GiB
+narval-a100,volume,vol200x2000,200,128,5,2000,pli,numba,ok,numba,cpu,3,11771.6594,11296.5637,11282.9272,11304.4827,8.833,,,,
+narval-a100,volume,vol200x2000,200,128,5,2000,pli,torch,ok,torch,cuda,3,3064.1949,2979.7959,2979.2915,2992.7615,8.668,numba,6.939e-18,0,
+narval-a100,volume,vol200x2000,200,128,5,2000,pli,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,volume,vol200x2000,200,128,5,2000,pli,cuda_kernel,ok,cuda_kernel,cuda,3,2705.0780,1625.1825,1601.6883,1625.3242,12.468,numba,0.000e+00,0,
+narval-a100,volume,vol200x2000,200,128,5,2000,wpli,numpy,host-memory,numpy,cpu,0,,,,,52.318,,,,resident memory 52.3 GiB over the limit 51.2 GiB
+narval-a100,volume,vol200x2000,200,128,5,2000,wpli,numba,ok,numba,cpu,3,2201.3011,1738.5132,1736.5797,1751.5374,8.850,,,,
+narval-a100,volume,vol200x2000,200,128,5,2000,wpli,torch,ok,torch,cuda,3,2507.1556,2441.7258,2441.2768,2441.9434,8.820,numba,3.816e-17,0,
+narval-a100,volume,vol200x2000,200,128,5,2000,wpli,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,volume,vol200x2000,200,128,5,2000,wpli,cuda_kernel,ok,cuda_kernel,cuda,3,2708.1340,1609.6085,1609.4454,1610.4146,12.485,numba,2.082e-17,0,
+narval-a100,volume,vol200x2000,200,128,5,2000,accorr,numpy,not-run,,,0,,,,,,,,,timed out at a smaller size of this axis
+narval-a100,volume,vol200x2000,200,128,5,2000,accorr,numba,not-run,,,0,,,,,,,,,timed out at a smaller size of this axis
+narval-a100,volume,vol200x2000,200,128,5,2000,accorr,torch,ok,torch,cuda,3,2299.0507,2225.0267,2224.4213,2225.1438,8.980,,,,
+narval-a100,volume,vol200x2000,200,128,5,2000,accorr,metal,unavailable,numpy,cpu,0,,,,,,,,,"PyObjC Metal not available, falling back to numpy. Install with: pip install pyobjc-framework-Metal"
+narval-a100,volume,vol200x2000,200,128,5,2000,accorr,cuda_kernel,ok,cuda_kernel,cuda,3,9869.9487,8842.5959,8841.2625,8845.3248,16.429,,,,
