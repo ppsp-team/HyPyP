@@ -16,7 +16,7 @@ share the pair-iteration scaffolding from
 import numpy as np
 
 from . import CUPY_AVAILABLE
-from ._cuda_dispatch import run_pairwise_kernel
+from ._cuda_dispatch import run_pairwise_kernel, with_undefined_macros
 
 if CUPY_AVAILABLE:
     import cupy as cp
@@ -49,7 +49,8 @@ extern "C" __global__ void coh_kernel(
     }
     double cross = sqrt(re*re + im*im);
     double den = sqrt(pi * pj);
-    double v = (den > 0.0) ? (cross / den) : 0.0;
+    // Undefined for a zero or non-finite channel.
+    double v = (HYPYP_MEASURABLE(pi) && HYPYP_MEASURABLE(pj)) ? (cross / den) : HYPYP_NAN;
     int ob = ef*n_ch*n_ch;
     out[ob+i*n_ch+j] = v; out[ob+j*n_ch+i] = v;
 }
@@ -61,7 +62,7 @@ _coh_kernel = None
 def _get_coh():
     global _coh_kernel
     if _coh_kernel is None:
-        _coh_kernel = cp.RawKernel(_COH_SOURCE, "coh_kernel")
+        _coh_kernel = cp.RawKernel(with_undefined_macros(_COH_SOURCE), "coh_kernel")
     return _coh_kernel
 
 
@@ -95,7 +96,8 @@ extern "C" __global__ void imcoh_kernel(
         pj += cj*cj + sj*sj;
     }
     double den = sqrt(pi * pj);
-    double v = (den > 0.0) ? (fabs(im) / den) : 0.0;
+    // Undefined for a zero or non-finite channel.
+    double v = (HYPYP_MEASURABLE(pi) && HYPYP_MEASURABLE(pj)) ? (fabs(im) / den) : HYPYP_NAN;
     int ob = ef*n_ch*n_ch;
     out[ob+i*n_ch+j] = v; out[ob+j*n_ch+i] = v;
 }
@@ -125,7 +127,8 @@ extern "C" __global__ void imcoh_signed_kernel(
         pj += cj*cj + sj*sj;
     }
     double den = sqrt(pi * pj);
-    double v = (den > 0.0) ? (im / den) : 0.0;
+    // Undefined for a zero or non-finite channel.
+    double v = (HYPYP_MEASURABLE(pi) && HYPYP_MEASURABLE(pj)) ? (im / den) : HYPYP_NAN;
     int ob = ef*n_ch*n_ch;
     out[ob+i*n_ch+j] = v;
     if (i != j) out[ob+j*n_ch+i] = -v;
@@ -139,14 +142,18 @@ _imcoh_signed_kernel = None
 def _get_imcoh():
     global _imcoh_kernel
     if _imcoh_kernel is None:
-        _imcoh_kernel = cp.RawKernel(_IMCOH_SOURCE, "imcoh_kernel")
+        _imcoh_kernel = cp.RawKernel(
+            with_undefined_macros(_IMCOH_SOURCE), "imcoh_kernel"
+        )
     return _imcoh_kernel
 
 
 def _get_imcoh_signed():
     global _imcoh_signed_kernel
     if _imcoh_signed_kernel is None:
-        _imcoh_signed_kernel = cp.RawKernel(_IMCOH_SIGNED_SOURCE, "imcoh_signed_kernel")
+        _imcoh_signed_kernel = cp.RawKernel(
+            with_undefined_macros(_IMCOH_SIGNED_SOURCE), "imcoh_signed_kernel"
+        )
     return _imcoh_signed_kernel
 
 
@@ -172,13 +179,15 @@ extern "C" __global__ void envcorr_kernel(
     int ef = gid / n_pairs, p = gid % n_pairs;
     int i = pairs_i[p], j = pairs_j[p];
     int base = ef * n_ch * n_t;
-    // Pass 1: mean envelope
-    double si_sum=0, sj_sum=0;
+    // Pass 1: mean envelope, and sum of squared envelopes for the test below
+    double si_sum=0, sj_sum=0, ei2=0, ej2=0;
     for (int t = 0; t < n_t; t++) {
         double ci=c[base+i*n_t+t], si=s[base+i*n_t+t];
         double cj=c[base+j*n_t+t], sj=s[base+j*n_t+t];
         si_sum += sqrt(ci*ci + si*si);
         sj_sum += sqrt(cj*cj + sj*sj);
+        ei2 += ci*ci + si*si;
+        ej2 += cj*cj + sj*sj;
     }
     double mu_i = si_sum / n_t, mu_j = sj_sum / n_t;
     // Pass 2: Pearson
@@ -191,7 +200,9 @@ extern "C" __global__ void envcorr_kernel(
         num += di*dj; di2 += di*di; dj2 += dj*dj;
     }
     double den = sqrt(di2 * dj2);
-    double v = (den > 0.0) ? (num / den) : 0.0;
+    // Undefined when a channel does not vary relative to its own scale; a
+    // NaN fails the comparison too.
+    double v = (di2 > HYPYP_TOL * ei2 && dj2 > HYPYP_TOL * ej2) ? (num / den) : HYPYP_NAN;
     int ob = ef*n_ch*n_ch;
     out[ob+i*n_ch+j] = v; out[ob+j*n_ch+i] = v;
 }
@@ -203,7 +214,9 @@ _envcorr_kernel = None
 def _get_envcorr():
     global _envcorr_kernel
     if _envcorr_kernel is None:
-        _envcorr_kernel = cp.RawKernel(_ENVCORR_SOURCE, "envcorr_kernel")
+        _envcorr_kernel = cp.RawKernel(
+            with_undefined_macros(_ENVCORR_SOURCE), "envcorr_kernel"
+        )
     return _envcorr_kernel
 
 
@@ -228,13 +241,16 @@ extern "C" __global__ void powcorr_kernel(
     int ef = gid / n_pairs, p = gid % n_pairs;
     int i = pairs_i[p], j = pairs_j[p];
     int base = ef * n_ch * n_t;
-    // Pass 1: mean power
-    double si_sum=0, sj_sum=0;
+    // Pass 1: mean power, and sum of squared powers for the test below
+    double si_sum=0, sj_sum=0, pi2=0, pj2=0;
     for (int t = 0; t < n_t; t++) {
         double ci=c[base+i*n_t+t], si=s[base+i*n_t+t];
         double cj=c[base+j*n_t+t], sj=s[base+j*n_t+t];
-        si_sum += ci*ci + si*si;
-        sj_sum += cj*cj + sj*sj;
+        double p_i = ci*ci + si*si, p_j = cj*cj + sj*sj;
+        si_sum += p_i;
+        sj_sum += p_j;
+        pi2 += p_i*p_i;
+        pj2 += p_j*p_j;
     }
     double mu_i = si_sum / n_t, mu_j = sj_sum / n_t;
     // Pass 2: Pearson
@@ -247,7 +263,9 @@ extern "C" __global__ void powcorr_kernel(
         num += di*dj; di2 += di*di; dj2 += dj*dj;
     }
     double den = sqrt(di2 * dj2);
-    double v = (den > 0.0) ? (num / den) : 0.0;
+    // Undefined when a channel does not vary relative to its own scale; a
+    // NaN fails the comparison too.
+    double v = (di2 > HYPYP_TOL * pi2 && dj2 > HYPYP_TOL * pj2) ? (num / den) : HYPYP_NAN;
     int ob = ef*n_ch*n_ch;
     out[ob+i*n_ch+j] = v; out[ob+j*n_ch+i] = v;
 }
@@ -259,7 +277,9 @@ _powcorr_kernel = None
 def _get_powcorr():
     global _powcorr_kernel
     if _powcorr_kernel is None:
-        _powcorr_kernel = cp.RawKernel(_POWCORR_SOURCE, "powcorr_kernel")
+        _powcorr_kernel = cp.RawKernel(
+            with_undefined_macros(_POWCORR_SOURCE), "powcorr_kernel"
+        )
     return _powcorr_kernel
 
 

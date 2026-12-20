@@ -293,6 +293,183 @@ AUTO_PRIORITY = {
 }
 
 
+# ---------------------------------------------------------------------------
+# Undefined values: a zero denominator gives NaN on every backend
+# ---------------------------------------------------------------------------
+# A metric is undefined for a pair of channels when its formula is 0/0: a flat
+# or zero channel, a constant phase (CCorr, ACCorr) or amplitude (EnvCorr,
+# PowCorr), two channels whose phases coincide (wPLI), or NaN samples. Every
+# backend then returns NaN, never 0: a 0 would state an absence of synchrony
+# that was never measured, and compute_sync's epoch average (np.nanmean)
+# would count it while it leaves a NaN out.
+#
+# Coh, ImCoh, PLV and PLI are invariant to the scale of each channel, so only
+# an exactly zero or non-finite power makes them undefined: a threshold
+# against the other channels would also reject a real channel recorded at a
+# much smaller scale. For EnvCorr, PowCorr, CCorr, ACCorr and wPLI the
+# degenerate inputs leave rounding residues rather than an exact zero, so each
+# denominator is compared with its own scale, and a ratio at or below
+# UNDEFINED_RATIO_TOL counts as zero. The ratios are:
+#
+#   EnvCorr  sum (e - mean e)^2 / sum e^2 per channel, e = |x|
+#   PowCorr  the same with the power p = |x|^2
+#   CCorr    sum sin^2(phi - mu) / n_times per channel, mu the circular mean
+#   ACCorr   sum sin^2(phi - adjusted mean) / n_times, each channel of a pair
+#   wPLI     sum |Im(x_i conj(x_j))| / sqrt(P_i P_j) per pair, P the power
+#
+# The tolerance is the square root of the float32 machine epsilon, 3.45e-4,
+# a heuristic choice, not a value from the literature. It was set from a
+# measurement on synthetic degenerate inputs of 1 to 10 000 samples at three
+# scales, in float64 and in float32 with pairwise or serial sums (the largest
+# residue ratio was 1.0e-7, in float32), and on the public example epochs in
+# four bands from 7.5 to 45 Hz, whose smallest ratio was 0.026. One value
+# serves every backend so that all of them make the same decision.
+UNDEFINED_RATIO_TOL = float(np.sqrt(np.finfo(np.float32).eps))
+
+
+def channel_power(complex_signal: np.ndarray) -> np.ndarray:
+    """Power of each channel, the sum over time of ``|x|^2``.
+
+    A NaN sample makes the power NaN (no ``nansum``), so that the channel
+    counts as unmeasurable.
+
+    Parameters
+    ----------
+    complex_signal : np.ndarray, shape (n_epochs, n_freq, n_channels, n_times)
+
+    Returns
+    -------
+    np.ndarray, shape (n_epochs, n_freq, n_channels), float64
+    """
+    return np.sum(np.abs(complex_signal) ** 2, axis=-1)
+
+
+def measurable_channels(power: np.ndarray) -> np.ndarray:
+    """Channels whose power is finite and above zero (NaN counts as not)."""
+    return np.isfinite(power) & (power > 0)
+
+
+def spread_is_defined(values: np.ndarray) -> np.ndarray:
+    """Channels whose values vary over time, relative to their own scale.
+
+    True where ``sum((v - mean v)^2) > UNDEFINED_RATIO_TOL * sum(v^2)``; a
+    NaN or infinite sample makes the comparison false. EnvCorr passes the
+    envelope ``|x|`` and PowCorr the power ``|x|^2``.
+
+    Parameters
+    ----------
+    values : np.ndarray, shape (..., n_times), real
+
+    Returns
+    -------
+    np.ndarray of bool, shape (...)
+    """
+    with np.errstate(invalid="ignore"):
+        deviation = values - np.mean(values, axis=-1, keepdims=True)
+        return np.sum(deviation**2, axis=-1) > UNDEFINED_RATIO_TOL * np.sum(
+            values**2, axis=-1
+        )
+
+
+def pair_mask(per_channel: np.ndarray) -> np.ndarray:
+    """``(..., C)`` booleans to ``(..., C, C)``: true where both channels are."""
+    return per_channel[..., :, None] & per_channel[..., None, :]
+
+
+def set_diagonal(
+    con: np.ndarray, measurable: np.ndarray, value: float = 0.0
+) -> np.ndarray:
+    """Write the diagonal by convention: ``value``, or NaN for a channel that
+    is not measurable.
+
+    The wPLI of a channel with itself is 0/0 on any input and PLI's is 0;
+    both keep the documented value 0, while an unmeasurable channel gets NaN
+    on its diagonal like the rest of its row.
+
+    Parameters
+    ----------
+    con : np.ndarray, shape (..., C, C)
+        Modified in place and returned.
+    measurable : np.ndarray of bool, shape (..., C)
+    value : float
+    """
+    k = np.arange(con.shape[-1])
+    con[..., k, k] = np.where(measurable, value, np.nan)
+    return con
+
+
+# Channels named one by one in the warning; the rest are counted.
+_UNDEFINED_CHANNELS_SHOWN = 10
+
+
+def _channel_label(index: int, n_channels: int) -> str:
+    """Name a stacked channel index as compute_sync lays the channels out.
+
+    Channels of participant 1 come first, then those of participant 2, so
+    with an even count index ``k`` is channel ``k % half`` of participant
+    ``k // half + 1``.
+    """
+    if n_channels % 2:
+        return f"index {index}"
+    half = n_channels // 2
+    return f"participant {index // half + 1} channel {index % half} (index {index})"
+
+
+def warn_undefined_values(con: np.ndarray, metric: str, stacklevel: int = 3) -> None:
+    """Warn once when a connectivity result holds undefined (NaN) values.
+
+    The check reads the result only, so the warning is the same whatever
+    backend computed it.
+
+    Parameters
+    ----------
+    con : np.ndarray, shape (n_epochs, n_freq, n_channels, n_channels)
+        Connectivity values of one metric.
+    metric : str
+        Metric name, used in the message.
+    stacklevel : int
+        Passed to ``warnings.warn``.
+
+    Warns
+    -----
+    UserWarning
+        If any value is NaN. The message gives the number of undefined
+        channel pairs and names the channels that have no defined value in
+        at least one epoch and frequency.
+    """
+    if not (isinstance(con, np.ndarray) and np.issubdtype(con.dtype, np.floating)):
+        return
+    undefined = np.isnan(con)
+    if not undefined.any():
+        return
+    n_channels = con.shape[-1]
+    upper = np.triu_indices(n_channels, k=1)
+    pairs = undefined[..., upper[0], upper[1]]
+    # A channel with no measurable signal makes its whole row NaN.
+    lost = np.flatnonzero(undefined.all(axis=-1).any(axis=tuple(range(con.ndim - 2))))
+    names = [
+        _channel_label(int(k), n_channels) for k in lost[:_UNDEFINED_CHANNELS_SHOWN]
+    ]
+    if lost.size > _UNDEFINED_CHANNELS_SHOWN:
+        names.append(f"and {lost.size - _UNDEFINED_CHANNELS_SHOWN} more")
+    channels = (
+        f" Channels with no defined value in at least one epoch and frequency: "
+        f"{', '.join(names)}."
+        if names
+        else ""
+    )
+    warnings.warn(
+        f"{metric!r} is undefined (NaN) for {int(pairs.sum())} of {pairs.size} "
+        f"channel-pair values, each pair counted once per epoch and frequency."
+        f"{channels} A value is undefined when its denominator is zero: a "
+        f"flat or zero channel, a constant phase or amplitude, two channels "
+        f"with the same phase, or NaN samples in the input. compute_sync "
+        f"leaves NaN values out of its epoch average.",
+        UserWarning,
+        stacklevel=stacklevel,
+    )
+
+
 def multiply_conjugate(
     real: np.ndarray, imag: np.ndarray, transpose_axes: tuple
 ) -> np.ndarray:
@@ -1270,13 +1447,19 @@ class BaseMetric(ABC):
                     UserWarning,
                     stacklevel=2,
                 )
-                return self._compute_numpy(complex_signal, n_samp, transpose_axes)
+                con = self._compute_numpy(complex_signal, n_samp, transpose_axes)
+                warn_undefined_values(con, self.name, stacklevel=4)
+                return con
             raise ValueError(
                 f"{self.name!r} cannot run on backend {self._backend!r}. "
                 f"Backends implemented for this metric: {implemented}."
             )
         method = getattr(self, self._BACKEND_METHODS[self._backend])
-        return method(complex_signal, n_samp, transpose_axes)
+        con = method(complex_signal, n_samp, transpose_axes)
+        # Called from a metric's own compute, which compute_sync calls: four
+        # levels up is the caller of compute_sync or of the metric.
+        warn_undefined_values(con, self.name, stacklevel=4)
+        return con
 
     def _compute_numpy(
         self, complex_signal: np.ndarray, n_samp: int, transpose_axes: tuple

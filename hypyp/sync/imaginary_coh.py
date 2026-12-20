@@ -21,6 +21,9 @@ import numpy as np
 from .base import (
     BaseMetric,
     multiply_conjugate,
+    channel_power,
+    measurable_channels,
+    pair_mask,
     TORCH_AVAILABLE,
     NUMBA_AVAILABLE,
     NUMBA_KERNEL_LOCK,
@@ -147,10 +150,15 @@ class ImCoh(BaseMetric):
         im_cross = np.imag(dphi)
         if not self.signed:
             im_cross = np.abs(im_cross)
-        con = im_cross / np.sqrt(
-            np.einsum("nil,nik->nilk", np.nansum(amp, axis=3), np.nansum(amp, axis=3))
-        )
-        return con
+        # Undefined (NaN) for a pair with a zero or non-finite channel.
+        defined = pair_mask(measurable_channels(channel_power(complex_signal)))
+        with np.errstate(divide="ignore", invalid="ignore"):
+            con = im_cross / np.sqrt(
+                np.einsum(
+                    "nil,nik->nilk", np.nansum(amp, axis=3), np.nansum(amp, axis=3)
+                )
+            )
+        return np.where(defined, con, np.nan)
 
     def _compute_numba(
         self, complex_signal: np.ndarray, n_samp: int, transpose_axes: tuple
@@ -201,6 +209,10 @@ class ImCoh(BaseMetric):
         if not self.signed:
             im_cross = torch.abs(im_cross)
         con = im_cross / den
+        # Undefined (NaN) for a pair with a zero or non-finite channel.
+        measurable = torch.isfinite(power) & (power > 0)
+        both = measurable.unsqueeze(-1) & measurable.unsqueeze(-2)
+        con = torch.where(both, con, torch.full_like(con, float("nan")))
         return con.cpu().numpy()
 
 
@@ -229,6 +241,9 @@ if NUMBA_AVAILABLE:
                     for t in range(n_t):
                         p += c[e, f, ch, t] ** 2 + s[e, f, ch, t] ** 2
                     power[ch] = p
+                measurable = np.zeros(n_ch, dtype=np.bool_)
+                for ch in range(n_ch):
+                    measurable[ch] = np.isfinite(power[ch]) and power[ch] > 0
 
                 # Cross-spectrum imaginary part for all pairs
                 for i in range(n_ch):
@@ -241,13 +256,14 @@ if NUMBA_AVAILABLE:
                                 - c[e, f, i, t] * s[e, f, j, t]
                             )
                         denom = np.sqrt(power[i] * power[j])
-                        if denom > 0:
+                        # Undefined for a zero or non-finite channel.
+                        if measurable[i] and measurable[j]:
                             if signed:
                                 val = im_sum / denom
                             else:
                                 val = np.abs(im_sum) / denom
                         else:
-                            val = 0.0
+                            val = np.nan
                         con[e, f, i, j] = val
                         if j != i:
                             # antisymmetric when signed, symmetric otherwise

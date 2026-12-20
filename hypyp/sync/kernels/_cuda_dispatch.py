@@ -82,6 +82,37 @@ def check_index_range(n_ef, n_ch, n_t):
         )
 
 
+def with_undefined_macros(source):
+    """
+    Prepend the macros that decide when a kernel value is undefined.
+
+    ``HYPYP_TOL`` is ``UNDEFINED_RATIO_TOL`` from ``hypyp.sync.base``, so the
+    CUDA kernels compare their ratios with the same tolerance as the other
+    backends. ``HYPYP_NAN`` builds a quiet NaN from its bits and
+    ``HYPYP_MEASURABLE(p)`` is true for a finite power above zero (false for
+    NaN and infinity); both rely only on intrinsics that NVRTC always
+    provides, not on ``math.h``.
+
+    Parameters
+    ----------
+    source : str
+        CUDA C source of one kernel.
+
+    Returns
+    -------
+    str
+        The same source behind the three ``#define`` lines.
+    """
+    from ..base import UNDEFINED_RATIO_TOL
+
+    return (
+        f"#define HYPYP_TOL {UNDEFINED_RATIO_TOL!r}\n"
+        "#define HYPYP_NAN __longlong_as_double(0x7ff8000000000000LL)\n"
+        "#define HYPYP_MEASURABLE(p) ((p) > 0.0 && (p) <= 1.7976931348623157e308)\n"
+        + source
+    )
+
+
 @lru_cache(maxsize=32)
 def pair_indices(n_ch):
     """Return the upper-triangle channel pairs, diagonal included, as int32.

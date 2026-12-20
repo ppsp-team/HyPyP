@@ -16,7 +16,16 @@ Cambridge University Press.
 
 import numpy as np
 
-from .base import BaseMetric, TORCH_AVAILABLE, NUMBA_AVAILABLE, NUMBA_KERNEL_LOCK
+from .base import (
+    BaseMetric,
+    channel_power,
+    measurable_channels,
+    pair_mask,
+    UNDEFINED_RATIO_TOL,
+    TORCH_AVAILABLE,
+    NUMBA_AVAILABLE,
+    NUMBA_KERNEL_LOCK,
+)
 
 if TORCH_AVAILABLE:
     import torch
@@ -93,16 +102,26 @@ class CCorr(BaseMetric):
         ).reshape(n_epoch, n_freq, n_ch_total, 1)
         angle = np.sin(angle - mu_angle)
 
+        # Undefined (NaN) for a channel whose phase does not spread around its
+        # circular mean, sum sin^2(phi - mu) <= UNDEFINED_RATIO_TOL * n_times,
+        # and for a zero or non-finite channel, whose phase np.angle reports
+        # as a finite number.
+        spread = np.sum(angle**2, axis=3) > UNDEFINED_RATIO_TOL * angle.shape[3]
+        defined = pair_mask(spread & measurable_channels(channel_power(complex_signal)))
+
         formula = "nilm,nimk->nilk"
-        con = np.abs(
-            np.einsum(formula, angle, angle.transpose(transpose_axes))
-            / np.sqrt(
-                np.einsum(
-                    "nil,nik->nilk", np.sum(angle**2, axis=3), np.sum(angle**2, axis=3)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            con = np.abs(
+                np.einsum(formula, angle, angle.transpose(transpose_axes))
+                / np.sqrt(
+                    np.einsum(
+                        "nil,nik->nilk",
+                        np.sum(angle**2, axis=3),
+                        np.sum(angle**2, axis=3),
+                    )
                 )
             )
-        )
-        return con
+        return np.where(defined, con, np.nan)
 
     def _compute_numba(
         self, complex_signal: np.ndarray, n_samp: int, transpose_axes: tuple
@@ -114,7 +133,9 @@ class CCorr(BaseMetric):
         functions inside the JIT-compiled loops. Uses prange for
         parallelization across epochs and symmetry exploitation (upper triangle).
         """
-        phase = complex_signal / np.abs(complex_signal)
+        # A zero or non-finite sample gives a NaN phase, hence a NaN row.
+        with np.errstate(divide="ignore", invalid="ignore"):
+            phase = complex_signal / np.abs(complex_signal)
         c = np.real(phase)
         s = np.imag(phase)
         with NUMBA_KERNEL_LOCK:
@@ -161,6 +182,14 @@ class CCorr(BaseMetric):
         den = torch.sqrt(torch.einsum("efi,efj->efij", sum_sq, sum_sq))
 
         con = torch.abs(num / den)
+        # d = R sin(phi - mu) with R^2 = C_bar^2 + S_bar^2, so the phase
+        # spread sum sin^2(phi - mu) <= UNDEFINED_RATIO_TOL * n_times reads
+        # sum d^2 <= UNDEFINED_RATIO_TOL * n_times * R^2. A NaN phase (zero or
+        # non-finite sample) fails the comparison.
+        r2 = (C_bar**2 + S_bar**2).squeeze(-1)
+        defined = sum_sq > UNDEFINED_RATIO_TOL * d.shape[-1] * r2
+        both = defined.unsqueeze(-1) & defined.unsqueeze(-2)
+        con = torch.where(both, con, torch.full_like(con, float("nan")))
         return con.cpu().numpy()
 
 
@@ -193,6 +222,20 @@ if NUMBA_AVAILABLE:
                     C_bar[ch] = c_sum / n_t
                     S_bar[ch] = s_sum / n_t
 
+                # Phase spread: d = R sin(phi - mu) with R^2 = C_bar^2 +
+                # S_bar^2, so sum sin^2(phi - mu) <= UNDEFINED_RATIO_TOL * n_t
+                # reads sum d^2 <= UNDEFINED_RATIO_TOL * n_t * R^2. A NaN
+                # phase fails the comparison.
+                defined = np.zeros(n_ch, dtype=np.bool_)
+                for ch in range(n_ch):
+                    dd = 0.0
+                    for t in range(n_t):
+                        d = s[e, f, ch, t] * C_bar[ch] - c[e, f, ch, t] * S_bar[ch]
+                        dd += d * d
+                    defined[ch] = dd > UNDEFINED_RATIO_TOL * n_t * (
+                        C_bar[ch] ** 2 + S_bar[ch] ** 2
+                    )
+
                 # Correlation for upper triangle + diagonal
                 for i in range(n_ch):
                     for j in range(i, n_ch):
@@ -207,10 +250,10 @@ if NUMBA_AVAILABLE:
                             den_i += di * di
                             den_j += dj * dj
                         denom = np.sqrt(den_i * den_j)
-                        if denom > 0:
+                        if defined[i] and defined[j]:
                             val = np.abs(num) / denom
                         else:
-                            val = 0.0
+                            val = np.nan
                         con[e, f, i, j] = val
                         con[e, f, j, i] = val  # symmetry
 
