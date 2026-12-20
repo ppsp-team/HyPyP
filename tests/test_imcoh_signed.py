@@ -192,7 +192,7 @@ def test_get_metric_does_not_mutate_metric_params():
     assert params == {"signed": True}
 
 
-@pytest.mark.parametrize("mode", ["plv", "ccorr", "accorr", "coh", "pli", "wpli"])
+@pytest.mark.parametrize("mode", ["plv", "accorr", "coh", "pli", "wpli"])
 def test_unknown_parameter_raises_and_names_metric(mode):
     with pytest.raises(TypeError, match=f"metric '{mode}' takes no parameter 'signed'"):
         get_metric(mode, metric_params={"signed": True})

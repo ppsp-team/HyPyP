@@ -6,7 +6,7 @@ Implements:
 - ``pli_cuda`` — Phase Lag Index.
 - ``wpli_cuda`` — Weighted Phase Lag Index.
 - ``plv_cuda`` — Phase Locking Value.
-- ``ccorr_cuda`` — Circular Correlation.
+- ``ccorr_cuda`` — Circular Correlation, absolute or signed.
 
 All kernels run in float64 for exact precision on NVIDIA GPUs. They
 share the pair-iteration scaffolding from
@@ -240,7 +240,16 @@ extern "C" __global__ void ccorr_kernel(
 }
 """
 
+# Signed variant, derived from the source above by two substitutions so that
+# the default kernel is left untouched. The signed value is symmetric too, so
+# both triangles receive the same value.
+_CCORR_ABS_LINE = "? (fabs(num) / den) : HYPYP_NAN;"
+_CCORR_SIGNED_SOURCE = _CCORR_SOURCE.replace(
+    _CCORR_ABS_LINE, "? (num / den) : HYPYP_NAN;"
+).replace("void ccorr_kernel(", "void ccorr_signed_kernel(")
+
 _ccorr_kernel = None
+_ccorr_signed_kernel = None
 
 
 def _get_ccorr():
@@ -252,12 +261,24 @@ def _get_ccorr():
     return _ccorr_kernel
 
 
-def ccorr_cuda(complex_signal):
-    """CCorr via CUDA. Phase-normalizes then angle-free Pearson. Float64."""
+def _get_ccorr_signed():
+    global _ccorr_signed_kernel
+    if _ccorr_signed_kernel is None:
+        _ccorr_signed_kernel = cp.RawKernel(
+            with_undefined_macros(_CCORR_SIGNED_SOURCE), "ccorr_signed_kernel"
+        )
+    return _ccorr_signed_kernel
+
+
+def ccorr_cuda(complex_signal, signed=False):
+    """CCorr via CUDA. Phase-normalizes then angle-free Pearson. Float64.
+
+    ``signed`` keeps the sign of the correlation instead of its absolute value.
+    """
     # Checked here as well, before the host-side normalisation copies the input.
     E, F, C, T = complex_signal.shape
     check_index_range(E * F, C, T)
     # A zero sample gives a NaN phase, which the kernel turns into a NaN row.
     with np.errstate(divide="ignore", invalid="ignore"):
         z = complex_signal / np.abs(complex_signal)
-    return run_pairwise_kernel(z, _get_ccorr)
+    return run_pairwise_kernel(z, _get_ccorr_signed if signed else _get_ccorr)
