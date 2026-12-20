@@ -205,6 +205,7 @@ NUMBA_KERNEL_LOCK = _NumbaKernelLock()
 
 # Custom kernel backends
 from .kernels import METAL_AVAILABLE, CUPY_AVAILABLE
+from .kernels._float32_range import scaled_complex64
 from . import kernels as _kernels
 
 
@@ -1410,7 +1411,11 @@ class BaseMetric(ABC):
         -----
         Output precision depends on the backend and on the metric. The Metal
         kernels and torch on MPS compute in ``float32`` whatever the input;
-        for the other combinations see each metric.
+        for the other combinations see each metric. On these two backends each
+        channel is multiplied by a power of two at the cast to float32
+        (``kernels._float32_range``): the nine metrics do not depend on the
+        scale of a channel, so values change at most by float32 rounding,
+        and signals of any amplitude stay inside the float32 range.
 
         A subclass of ``BaseMetric`` that does its own dispatch (see
         ``_dispatch_via_table``) may call ``super().compute(...)`` from its own
@@ -1455,6 +1460,10 @@ class BaseMetric(ABC):
                 f"Backends implemented for this metric: {implemented}."
             )
         method = getattr(self, self._BACKEND_METHODS[self._backend])
+        if self._backend == "torch" and self._device == "mps":
+            # float32 backend: keep every channel inside the float32 range.
+            # The Metal kernels do the same at their own cast.
+            complex_signal = scaled_complex64(complex_signal)
         con = method(complex_signal, n_samp, transpose_axes)
         # Called from a metric's own compute, which compute_sync calls: four
         # levels up is the caller of compute_sync or of the metric.
