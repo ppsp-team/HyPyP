@@ -27,6 +27,7 @@ from ._metal_dispatch import (
     make_const_buffer,
     pair_indices,
     require_buffer,
+    with_undefined_macros,
 )
 
 if METAL_AVAILABLE:
@@ -98,7 +99,10 @@ kernel void accorr_kernel(
     }
 
     float den = 2.0 * sqrt(sum_x2 * sum_y2);
-    float accorr = (den > 0.0) ? (num / den) : 0.0;
+    // Undefined when either phase does not spread around its adjusted mean,
+    // sum sin^2 <= HYPYP_TOL * n_t; a NaN fails the comparison too.
+    float limit = HYPYP_TOL * float(n_t);
+    float accorr = (sum_x2 > limit && sum_y2 > limit) ? (num / den) : HYPYP_NAN;
 
     uint out_base = ef_idx * n_ch * n_ch;
     out[out_base + i * n_ch + j] = accorr;
@@ -112,7 +116,7 @@ def _compile_accorr():
     device = Metal.MTLCreateSystemDefaultDevice()
     options = Metal.MTLCompileOptions.new()
     library, error = device.newLibraryWithSource_options_error_(
-        _ACCORR_SHADER, options, None
+        with_undefined_macros(_ACCORR_SHADER), options, None
     )
     if error:
         raise RuntimeError(f"Metal ACCorr shader failed: {error}")
@@ -211,7 +215,10 @@ def accorr_metal(complex_signal: np.ndarray) -> np.ndarray:
 
     # Metal buffers — extended layout for ACCorr.
     shape = (n_ef, C, T)
-    buf_s, buf_c, buf_angle = _prepare_inputs(device, complex_signal, shape)
+    # A zero or non-finite sample gives a NaN phase, which the kernel turns
+    # into a NaN row; BaseMetric.compute reports it.
+    with np.errstate(divide="ignore", invalid="ignore"):
+        buf_s, buf_c, buf_angle = _prepare_inputs(device, complex_signal, shape)
     out_nbytes = n_ef * C * C * 4
     buf_out = require_buffer(
         device.newBufferWithLength_options_(

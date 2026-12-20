@@ -550,7 +550,9 @@ def compute_sync(
         - 'wpli': weighted phase lag index - weighted version of PLI with improved properties
     epochs_average : bool, optional
         If True, connectivity values are averaged across epochs (default)
-        If False, epoch-by-epoch connectivity is preserved
+        If False, epoch-by-epoch connectivity is preserved. A value that is
+        undefined in an epoch (NaN, see Returns) is left out of the average;
+        a value undefined in every epoch stays NaN, with a warning.
     optimization : str or list of str, optional
         Computation backend, for every metric. May require extra
         dependencies. Options:
@@ -585,6 +587,13 @@ def compute_sync(
         Connectivity matrix with shape:
         - If epochs_average=True: (n_freq, 2*n_channels, 2*n_channels)
         - If epochs_average=False: (n_freq, n_epochs, 2*n_channels, 2*n_channels)
+
+        A value is NaN when the metric is undefined for that pair of
+        channels, on every backend: its denominator is zero for a zero or
+        flat channel, a constant amplitude (envcorr, powcorr), a constant
+        phase (ccorr, accorr) or two channels with the same phase (wpli),
+        and any value touched by a NaN or infinite sample is NaN. A warning
+        names the channels concerned.
 
     Raises
     ------
@@ -682,7 +691,26 @@ def compute_sync(
 
     con = con.swapaxes(0, 1)  # n_freq x n_epoch x 2*n_ch x 2*n_ch
     if epochs_average:
-        con = np.nanmean(con, axis=1)
+        # An undefined (NaN) value is left out of the average. A value that
+        # is NaN in every epoch stays NaN; numpy's "Mean of empty slice"
+        # warning is replaced by one that says which values these are.
+        never_defined = np.isnan(con).all(axis=1)
+        with warnings.catch_warnings():
+            warnings.filterwarnings(
+                "ignore", message="Mean of empty slice", category=RuntimeWarning
+            )
+            con = np.nanmean(con, axis=1)
+        if never_defined.any():
+            upper = np.triu_indices(con.shape[-1], k=1)
+            n_pairs = int(never_defined[:, upper[0], upper[1]].sum())
+            warnings.warn(
+                f"{mode!r}: {n_pairs} channel-pair values (each pair counted "
+                f"once per frequency) are undefined in every epoch, so their "
+                f"average is NaN. The warning of the metric names the "
+                f"channels concerned.",
+                UserWarning,
+                stacklevel=2,
+            )
 
     return con
 

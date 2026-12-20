@@ -146,6 +146,37 @@ def check_completed(cmd_buffer):
         )
 
 
+def with_undefined_macros(source):
+    """
+    Prepend the macros that decide when a kernel value is undefined.
+
+    ``HYPYP_TOL`` is ``UNDEFINED_RATIO_TOL`` from ``hypyp.sync.base`` as a
+    float literal, so the Metal kernels compare their ratios with the same
+    tolerance as the other backends. ``HYPYP_MEASURABLE(p)`` is true for a
+    finite power above zero, false for NaN and infinity. A NaN written
+    through ``cond ? value : NAN`` survives the default compile options,
+    fast math included (measured on an M4 Max, run
+    P4-ZERO-003-metal-nan-semantics).
+
+    Parameters
+    ----------
+    source : str
+        Metal Shading Language source of one kernel.
+
+    Returns
+    -------
+    str
+        The same source behind the three ``#define`` lines.
+    """
+    from ..base import UNDEFINED_RATIO_TOL
+
+    return (
+        f"#define HYPYP_TOL {UNDEFINED_RATIO_TOL!r}f\n"
+        "#define HYPYP_NAN NAN\n"
+        "#define HYPYP_MEASURABLE(p) ((p) > 0.0f && (p) <= FLT_MAX)\n" + source
+    )
+
+
 def make_const_buffer(device, value):
     """Create a Metal buffer containing a single uint32 constant."""
     return require_buffer(

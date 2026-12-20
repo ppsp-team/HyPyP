@@ -41,6 +41,7 @@ from .base import (
     BaseMetric,
     multiply_conjugate,
     multiply_product,
+    UNDEFINED_RATIO_TOL,
     TORCH_AVAILABLE,
     MPS_AVAILABLE,
     NUMBA_AVAILABLE,
@@ -141,8 +142,10 @@ class ACCorr(BaseMetric):
         """
         n_epochs, n_freq, n_ch_total, n_times = complex_signal.shape
 
-        # Numerator (vectorized)
-        z = complex_signal / np.abs(complex_signal)
+        # Numerator (vectorized). A zero or non-finite sample gives a NaN
+        # phase, hence a NaN row, which BaseMetric.compute reports.
+        with np.errstate(divide="ignore", invalid="ignore"):
+            z = complex_signal / np.abs(complex_signal)
         c, s = np.real(z), np.imag(z)
 
         cross_conj = multiply_conjugate(c, s, transpose_axes=transpose_axes)
@@ -182,9 +185,14 @@ class ACCorr(BaseMetric):
                 x_sin = np.sin(alpha1 - m_adj)
                 y_sin = np.sin(alpha2 - n_adj)
 
-                den_ij = 2 * np.sqrt(
-                    np.sum(x_sin**2, axis=2) * np.sum(y_sin**2, axis=2)
-                )
+                sum_x2 = np.sum(x_sin**2, axis=2)
+                sum_y2 = np.sum(y_sin**2, axis=2)
+                den_ij = 2 * np.sqrt(sum_x2 * sum_y2)
+                # Undefined (NaN) when either phase does not spread around its
+                # adjusted mean, sum sin^2 <= UNDEFINED_RATIO_TOL * n_times; a
+                # NaN fails the comparison.
+                limit = UNDEFINED_RATIO_TOL * n_times
+                den_ij = np.where((sum_x2 > limit) & (sum_y2 > limit), den_ij, np.nan)
                 den[:, :, i, j] = den_ij
                 den[:, :, j, i] = den_ij
 
@@ -192,7 +200,6 @@ class ACCorr(BaseMetric):
 
         pbar.close()
 
-        den = np.where(den == 0, 1, den)
         con = num / den
 
         return con
@@ -209,7 +216,8 @@ class ACCorr(BaseMetric):
         n_epochs, n_freq, n_ch_total, n_times = complex_signal.shape
 
         # Numerator (vectorized, same as numpy)
-        z = complex_signal / np.abs(complex_signal)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            z = complex_signal / np.abs(complex_signal)
         c, s = np.real(z), np.imag(z)
 
         cross_conj = multiply_conjugate(c, s, transpose_axes=transpose_axes)
@@ -230,10 +238,15 @@ class ACCorr(BaseMetric):
         angle = np.angle(complex_signal)
         with NUMBA_KERNEL_LOCK:
             den = _accorr_den_numba(
-                n_epochs, n_freq, n_ch_total, angle, m_adj_all, n_adj_all
+                n_epochs,
+                n_freq,
+                n_ch_total,
+                angle,
+                m_adj_all,
+                n_adj_all,
+                UNDEFINED_RATIO_TOL * n_times,
             )
 
-        den = np.where(den == 0, 1, den)
         con = num / den
 
         return con
@@ -331,7 +344,6 @@ class ACCorr(BaseMetric):
                 n_ch_total,
             )
 
-        den = torch.where(den == 0, torch.ones_like(den), den)
         con = num / den
 
         return con.cpu().numpy()
@@ -355,7 +367,9 @@ class ACCorr(BaseMetric):
         sum_x2 = torch.sum(x_sin**2, dim=-1)  # (E, F, C, C)
         sum_y2 = torch.sum(y_sin**2, dim=-1)  # (E, F, C, C)
 
-        return 2.0 * torch.sqrt(sum_x2 * sum_y2)
+        return _undefined_to_nan(
+            2.0 * torch.sqrt(sum_x2 * sum_y2), sum_x2, sum_y2, angle.shape[-1]
+        )
 
     def _den_loop(
         self,
@@ -397,8 +411,10 @@ class ACCorr(BaseMetric):
                 x_sin = torch.sin(alpha1 - m_adj)
                 y_sin = torch.sin(alpha2 - n_adj)
 
-                den_ij = 2 * torch.sqrt(
-                    torch.sum(x_sin**2, dim=2) * torch.sum(y_sin**2, dim=2)
+                sum_x2 = torch.sum(x_sin**2, dim=2)
+                sum_y2 = torch.sum(y_sin**2, dim=2)
+                den_ij = _undefined_to_nan(
+                    2 * torch.sqrt(sum_x2 * sum_y2), sum_x2, sum_y2, angle.shape[-1]
                 )
                 den[:, :, i, j] = den_ij
                 den[:, :, j, i] = den_ij
@@ -409,17 +425,35 @@ class ACCorr(BaseMetric):
         return den
 
 
+def _undefined_to_nan(den, sum_x2, sum_y2, n_times):
+    """Torch denominator with NaN where either phase does not spread.
+
+    The pair is undefined when ``sum sin^2`` of either channel around its
+    adjusted mean is at most ``UNDEFINED_RATIO_TOL * n_times``; a NaN sum
+    fails the comparison too.
+    """
+    limit = UNDEFINED_RATIO_TOL * n_times
+    defined = (sum_x2 > limit) & (sum_y2 > limit)
+    return torch.where(defined, den, torch.full_like(den, float("nan")))
+
+
 # Numba JIT-compiled helper (defined at module level for caching)
 if NUMBA_AVAILABLE:
 
     @njit(parallel=True, cache=True)
-    def _accorr_den_numba(n_epochs, n_freq, n_ch_total, angle, m_adj_all, n_adj_all):
+    def _accorr_den_numba(
+        n_epochs, n_freq, n_ch_total, angle, m_adj_all, n_adj_all, limit
+    ):
         """
         Numba JIT-compiled denominator calculation for accorr.
 
         Uses prange for parallel iteration over channel pairs. The inner
         subtraction uses explicit loops (numba-compatible) instead of
         .copy() + broadcasting which caused allocation issues with prange.
+
+        ``limit`` is ``UNDEFINED_RATIO_TOL * n_times``: a pair whose sum of
+        sin^2 is at most ``limit`` for either channel gets a NaN denominator,
+        and a NaN sum fails the comparison too.
         """
         den = np.zeros((n_epochs, n_freq, n_ch_total, n_ch_total))
 
@@ -437,7 +471,10 @@ if NUMBA_AVAILABLE:
                             sy = np.sin(angle[ei, fi, j, ti] - n)
                             sum_x2 += sx * sx
                             sum_y2 += sy * sy
-                        den[ei, fi, i, j] = 2.0 * np.sqrt(sum_x2 * sum_y2)
+                        if sum_x2 > limit and sum_y2 > limit:
+                            den[ei, fi, i, j] = 2.0 * np.sqrt(sum_x2 * sum_y2)
+                        else:
+                            den[ei, fi, i, j] = np.nan
                         den[ei, fi, j, i] = den[ei, fi, i, j]
 
         return den

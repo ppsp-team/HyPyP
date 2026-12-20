@@ -16,7 +16,11 @@ share the pair-iteration scaffolding from
 import numpy as np
 
 from . import CUPY_AVAILABLE
-from ._cuda_dispatch import check_index_range, run_pairwise_kernel
+from ._cuda_dispatch import (
+    check_index_range,
+    run_pairwise_kernel,
+    with_undefined_macros,
+)
 
 if CUPY_AVAILABLE:
     import cupy as cp
@@ -37,16 +41,35 @@ extern "C" __global__ void pli_kernel(
     if (gid >= n_ef * n_pairs) return;
     int ef = gid / n_pairs, p = gid % n_pairs;
     int i = pairs_i[p], j = pairs_j[p];
-    if (i == j) { out[ef*n_ch*n_ch + i*n_ch+j] = 0.0; return; }
     int base = ef * n_ch * n_t;
-    double sign_sum = 0.0;
+    int ob = ef*n_ch*n_ch;
+    if (i == j) {
+        // 0 by convention, NaN for a zero or non-finite channel.
+        double p_i = 0.0;
+        for (int t = 0; t < n_t; t++) {
+            double ci = c[base+i*n_t+t], si = s[base+i*n_t+t];
+            p_i += ci*ci + si*si;
+        }
+        out[ob+i*n_ch+i] = HYPYP_MEASURABLE(p_i) ? 0.0 : HYPYP_NAN;
+        return;
+    }
+    double sign_sum = 0.0, abs_sum = 0.0, p_i = 0.0, p_j = 0.0;
     for (int t = 0; t < n_t; t++) {
-        double im = s[base+i*n_t+t]*c[base+j*n_t+t] - c[base+i*n_t+t]*s[base+j*n_t+t];
+        double ci = c[base+i*n_t+t], si = s[base+i*n_t+t];
+        double cj = c[base+j*n_t+t], sj = s[base+j*n_t+t];
+        double im = si*cj - ci*sj;
         if (im > 0.0) sign_sum += 1.0;
         else if (im < 0.0) sign_sum -= 1.0;
+        abs_sum += fabs(im);
+        p_i += ci*ci + si*si;
+        p_j += cj*cj + sj*sj;
     }
-    double v = fabs(sign_sum) / (double)n_t;
-    int ob = ef*n_ch*n_ch;
+    // Collinear pair: sum|Im| at most HYPYP_TOL * sqrt(P_i P_j) is a
+    // rounding residue, so PLI takes its exact value 0.
+    double v = (HYPYP_MEASURABLE(p_i) && HYPYP_MEASURABLE(p_j))
+        ? ((abs_sum <= HYPYP_TOL*sqrt(p_i)*sqrt(p_j))
+            ? 0.0 : fabs(sign_sum) / (double)n_t)
+        : HYPYP_NAN;
     out[ob+i*n_ch+j] = v; out[ob+j*n_ch+i] = v;
 }
 """
@@ -57,7 +80,7 @@ _pli_kernel = None
 def _get_pli():
     global _pli_kernel
     if _pli_kernel is None:
-        _pli_kernel = cp.RawKernel(_PLI_SOURCE, "pli_kernel")
+        _pli_kernel = cp.RawKernel(with_undefined_macros(_PLI_SOURCE), "pli_kernel")
     return _pli_kernel
 
 
@@ -81,15 +104,31 @@ extern "C" __global__ void wpli_kernel(
     if (gid >= n_ef * n_pairs) return;
     int ef = gid / n_pairs, p = gid % n_pairs;
     int i = pairs_i[p], j = pairs_j[p];
-    if (i == j) { out[ef*n_ch*n_ch + i*n_ch+j] = 0.0; return; }
     int base = ef * n_ch * n_t;
-    double im_sum = 0.0, abs_sum = 0.0;
-    for (int t = 0; t < n_t; t++) {
-        double im = s[base+i*n_t+t]*c[base+j*n_t+t] - c[base+i*n_t+t]*s[base+j*n_t+t];
-        im_sum += im; abs_sum += fabs(im);
-    }
-    double v = (abs_sum > 0.0) ? (fabs(im_sum) / abs_sum) : 0.0;
     int ob = ef*n_ch*n_ch;
+    if (i == j) {
+        // 0 by convention, NaN for a zero or non-finite channel.
+        double p_i = 0.0;
+        for (int t = 0; t < n_t; t++) {
+            double ci = c[base+i*n_t+t], si = s[base+i*n_t+t];
+            p_i += ci*ci + si*si;
+        }
+        out[ob+i*n_ch+i] = HYPYP_MEASURABLE(p_i) ? 0.0 : HYPYP_NAN;
+        return;
+    }
+    double im_sum = 0.0, abs_sum = 0.0, p_i = 0.0, p_j = 0.0;
+    for (int t = 0; t < n_t; t++) {
+        double ci = c[base+i*n_t+t], si = s[base+i*n_t+t];
+        double cj = c[base+j*n_t+t], sj = s[base+j*n_t+t];
+        double im = si*cj - ci*sj;
+        im_sum += im; abs_sum += fabs(im);
+        p_i += ci*ci + si*si;
+        p_j += cj*cj + sj*sj;
+    }
+    // Undefined when sum|Im| is at most HYPYP_TOL * sqrt(P_i P_j); a NaN
+    // fails the comparison too.
+    double v = (abs_sum > HYPYP_TOL * sqrt(p_i) * sqrt(p_j))
+        ? (fabs(im_sum) / abs_sum) : HYPYP_NAN;
     out[ob+i*n_ch+j] = v; out[ob+j*n_ch+i] = v;
 }
 """
@@ -100,7 +139,7 @@ _wpli_kernel = None
 def _get_wpli():
     global _wpli_kernel
     if _wpli_kernel is None:
-        _wpli_kernel = cp.RawKernel(_WPLI_SOURCE, "wpli_kernel")
+        _wpli_kernel = cp.RawKernel(with_undefined_macros(_WPLI_SOURCE), "wpli_kernel")
     return _wpli_kernel
 
 
@@ -153,7 +192,9 @@ def plv_cuda(complex_signal):
     # Checked here as well, before the host-side normalisation copies the input.
     E, F, C, T = complex_signal.shape
     check_index_range(E * F, C, T)
-    z = complex_signal / np.abs(complex_signal)
+    # A zero sample gives a NaN phase, which the kernel turns into a NaN row.
+    with np.errstate(divide="ignore", invalid="ignore"):
+        z = complex_signal / np.abs(complex_signal)
     return run_pairwise_kernel(z, _get_plv)
 
 
@@ -188,7 +229,12 @@ extern "C" __global__ void ccorr_kernel(
         num += di*dj; di2 += di*di; dj2 += dj*dj;
     }
     double den = sqrt(di2 * dj2);
-    double v = (den > 0.0) ? (fabs(num) / den) : 0.0;
+    // d = R sin(phi - mu) with R^2 = C_bar^2 + S_bar^2: undefined when the
+    // phase spread sum sin^2(phi - mu) is at most HYPYP_TOL * n_t, that is
+    // sum d^2 <= HYPYP_TOL * n_t * R^2. A NaN phase fails the comparison.
+    bool def_i = di2 > HYPYP_TOL * n_t * (cbi*cbi + sbi*sbi);
+    bool def_j = dj2 > HYPYP_TOL * n_t * (cbj*cbj + sbj*sbj);
+    double v = (def_i && def_j) ? (fabs(num) / den) : HYPYP_NAN;
     int ob = ef*n_ch*n_ch;
     out[ob+i*n_ch+j] = v; out[ob+j*n_ch+i] = v;
 }
@@ -200,7 +246,9 @@ _ccorr_kernel = None
 def _get_ccorr():
     global _ccorr_kernel
     if _ccorr_kernel is None:
-        _ccorr_kernel = cp.RawKernel(_CCORR_SOURCE, "ccorr_kernel")
+        _ccorr_kernel = cp.RawKernel(
+            with_undefined_macros(_CCORR_SOURCE), "ccorr_kernel"
+        )
     return _ccorr_kernel
 
 
@@ -209,5 +257,7 @@ def ccorr_cuda(complex_signal):
     # Checked here as well, before the host-side normalisation copies the input.
     E, F, C, T = complex_signal.shape
     check_index_range(E * F, C, T)
-    z = complex_signal / np.abs(complex_signal)
+    # A zero sample gives a NaN phase, which the kernel turns into a NaN row.
+    with np.errstate(divide="ignore", invalid="ignore"):
+        z = complex_signal / np.abs(complex_signal)
     return run_pairwise_kernel(z, _get_ccorr)

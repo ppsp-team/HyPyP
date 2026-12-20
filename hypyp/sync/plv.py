@@ -86,7 +86,10 @@ class PLV(BaseMetric):
         self, complex_signal: np.ndarray, n_samp: int, transpose_axes: tuple
     ) -> np.ndarray:
         """NumPy implementation of PLV."""
-        phase = complex_signal / np.abs(complex_signal)
+        # A zero or non-finite sample gives a NaN phase, hence a NaN row:
+        # PLV is undefined there, and BaseMetric.compute warns about it.
+        with np.errstate(divide="ignore", invalid="ignore"):
+            phase = complex_signal / np.abs(complex_signal)
         c = np.real(phase)
         s = np.imag(phase)
         dphi = multiply_conjugate(c, s, transpose_axes=transpose_axes)
@@ -108,7 +111,10 @@ class PLV(BaseMetric):
         2. Single-pass accumulation in CPU registers
         3. prange parallelizes across epochs
         """
-        phase = complex_signal / np.abs(complex_signal)
+        # A zero or non-finite sample gives a NaN phase, hence a NaN row:
+        # PLV is undefined there, and BaseMetric.compute warns about it.
+        with np.errstate(divide="ignore", invalid="ignore"):
+            phase = complex_signal / np.abs(complex_signal)
         c = np.real(phase)
         s = np.imag(phase)
         with NUMBA_KERNEL_LOCK:

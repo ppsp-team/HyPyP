@@ -179,6 +179,55 @@ amplitude. More sensitive to high-amplitude bursts.
 
 ---
 
+## Undefined values
+
+Every metric divides by a quantity that can vanish, and the value is then
+undefined. Every backend returns NaN for it, never 0: a 0 would report an
+absence of synchrony that was never measured, and `compute_sync`'s average
+over epochs (`np.nanmean`) would count it, while it leaves a NaN out. The
+other values of the matrix are unaffected, and a `UserWarning` gives the
+number of undefined pair values and names the channels that have no defined
+value in at least one epoch and frequency.
+
+| Input | Undefined for |
+|-------|---------------|
+| A channel that is zero over the epoch | every metric, its whole row and column |
+| A NaN or infinite sample | every metric, the row and column of that channel |
+| A constant amplitude | `envcorr`, `powcorr` |
+| A constant phase, or a single sample | `ccorr`, `accorr` (and `envcorr`, `powcorr` for a single sample) |
+| Two channels with the same phase, `x_j = a x_i` with `a` real | `wpli`, for that pair |
+
+`coh`, `imcoh`, `plv` and `pli` do not depend on the scale of each channel,
+so they are undefined only when the power of a channel is exactly zero or not
+finite. For `envcorr`, `powcorr`, `ccorr`, `accorr` and `wpli`, the
+degenerate inputs leave rounding residues rather than an exact zero, so each
+denominator is compared with its own scale: the spread of the envelope (or
+power) around its mean against the sum of its squares, the spread of the
+phase around its circular (or adjusted) mean against the number of samples,
+and for wPLI the sum of `|Im(x_i x_j*)|` against `sqrt(P_i P_j)`, `P` being
+the power of each channel. A ratio at or below `UNDEFINED_RATIO_TOL`
+(`hypyp.sync.base`, the square root of the float32 machine epsilon, about
+3.45e-4) counts as zero. This tolerance is a heuristic choice, set by
+measurement: the residues of degenerate inputs stayed below 1.1e-7 in float32
+and 1e-16 in float64, and the smallest ratio on the public example epochs,
+in four bands from 7.5 to 45 Hz, was 0.026. One value serves every backend,
+so all of them make the same decision.
+
+The diagonal of `pli` and `wpli` keeps its documented value 0 (the wPLI of a
+channel with itself is 0/0 on any input); it is NaN only for a channel that
+is zero or not finite.
+
+The same pair `x_j = a x_i` is not undefined for `pli`: its imaginary
+cross-spectrum is zero at every sample, so its PLI is exactly 0, as on the
+diagonal. In floating point only rounding residues remain, and their signs are
+arbitrary: before this rule, Metal gave 0.14 for two identical channels (more
+than the 0.11 of two independent ones), the CUDA kernel up to 0.12 per epoch,
+and every backend gave 0.05 for `x_j = 3 x_i`. A pair whose sum of `|Im(x_i x_j*)|` is at most
+`UNDEFINED_RATIO_TOL` times `sqrt(P_i P_j)`, the wPLI test above, therefore
+gets 0 on every backend.
+
+---
+
 ## Optimization Backends
 
 All 9 metrics support multiple computational backends via the `optimization`

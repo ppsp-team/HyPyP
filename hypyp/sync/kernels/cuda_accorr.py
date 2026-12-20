@@ -11,7 +11,7 @@ target has 9.7 TFLOPS of fp64).
 import numpy as np
 
 from . import CUPY_AVAILABLE
-from ._cuda_dispatch import check_index_range, pair_indices
+from ._cuda_dispatch import check_index_range, pair_indices, with_undefined_macros
 
 if CUPY_AVAILABLE:
     import cupy as cp
@@ -67,7 +67,10 @@ extern "C" __global__ void accorr_kernel(
     }
 
     double den = 2.0 * sqrt(sum_x2 * sum_y2);
-    double v = (den > 0.0) ? (num / den) : 0.0;
+    // Undefined when either phase does not spread around its adjusted mean,
+    // sum sin^2 <= HYPYP_TOL * n_t; a NaN fails the comparison too.
+    double limit = HYPYP_TOL * n_t;
+    double v = (sum_x2 > limit && sum_y2 > limit) ? (num / den) : HYPYP_NAN;
     int ob = ef*n_ch*n_ch;
     out[ob+i*n_ch+j] = v; out[ob+j*n_ch+i] = v;
 }
@@ -79,7 +82,9 @@ _accorr_kernel = None
 def _get_accorr():
     global _accorr_kernel
     if _accorr_kernel is None:
-        _accorr_kernel = cp.RawKernel(_ACCORR_SOURCE, "accorr_kernel")
+        _accorr_kernel = cp.RawKernel(
+            with_undefined_macros(_ACCORR_SOURCE), "accorr_kernel"
+        )
     return _accorr_kernel
 
 
@@ -96,7 +101,9 @@ def accorr_cuda(complex_signal):
 
     kernel = _get_accorr()
 
-    z = complex_signal / np.abs(complex_signal)
+    # A zero or non-finite sample gives a NaN phase, hence a NaN row.
+    with np.errstate(divide="ignore", invalid="ignore"):
+        z = complex_signal / np.abs(complex_signal)
     c_flat = cp.asarray(
         np.ascontiguousarray(np.real(z).reshape(n_ef, C, T)), dtype=cp.float64
     )

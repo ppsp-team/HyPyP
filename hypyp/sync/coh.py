@@ -25,6 +25,9 @@ import numpy as np
 from .base import (
     BaseMetric,
     multiply_conjugate,
+    channel_power,
+    measurable_channels,
+    pair_mask,
     TORCH_AVAILABLE,
     NUMBA_AVAILABLE,
     NUMBA_KERNEL_LOCK,
@@ -110,10 +113,15 @@ class Coh(BaseMetric):
         s = np.imag(complex_signal)
         amp = np.abs(complex_signal) ** 2
         dphi = multiply_conjugate(c, s, transpose_axes=transpose_axes)
-        con = np.abs(dphi) / np.sqrt(
-            np.einsum("nil,nik->nilk", np.nansum(amp, axis=3), np.nansum(amp, axis=3))
-        )
-        return con
+        # Undefined (NaN) for a pair with a zero or non-finite channel.
+        defined = pair_mask(measurable_channels(channel_power(complex_signal)))
+        with np.errstate(divide="ignore", invalid="ignore"):
+            con = np.abs(dphi) / np.sqrt(
+                np.einsum(
+                    "nil,nik->nilk", np.nansum(amp, axis=3), np.nansum(amp, axis=3)
+                )
+            )
+        return np.where(defined, con, np.nan)
 
     def _compute_numba(
         self, complex_signal: np.ndarray, n_samp: int, transpose_axes: tuple
@@ -155,6 +163,10 @@ class Coh(BaseMetric):
         den = torch.sqrt(torch.einsum("efi,efj->efij", power, power))
 
         con = torch.abs(dphi) / den
+        # Undefined (NaN) for a pair with a zero or non-finite channel.
+        measurable = torch.isfinite(torch.sum(amp, dim=3)) & (power > 0)
+        both = measurable.unsqueeze(-1) & measurable.unsqueeze(-2)
+        con = torch.where(both, con, torch.full_like(con, float("nan")))
         return con.cpu().numpy()
 
 
@@ -184,6 +196,9 @@ if NUMBA_AVAILABLE:
                     for t in range(n_t):
                         p += c[e, f, ch, t] ** 2 + s[e, f, ch, t] ** 2
                     power[ch] = p
+                measurable = np.zeros(n_ch, dtype=np.bool_)
+                for ch in range(n_ch):
+                    measurable[ch] = np.isfinite(power[ch]) and power[ch] > 0
 
                 # Cross-spectrum for all pairs
                 for i in range(n_ch):
@@ -200,10 +215,11 @@ if NUMBA_AVAILABLE:
                                 - c[e, f, i, t] * s[e, f, j, t]
                             )
                         denom = np.sqrt(power[i] * power[j])
-                        if denom > 0:
+                        # Undefined for a zero or non-finite channel.
+                        if measurable[i] and measurable[j]:
                             val = np.sqrt(re_sum**2 + im_sum**2) / denom
                         else:
-                            val = 0.0
+                            val = np.nan
                         con[e, f, i, j] = val
                         con[e, f, j, i] = val  # symmetry
 

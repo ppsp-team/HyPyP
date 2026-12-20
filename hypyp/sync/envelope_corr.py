@@ -17,7 +17,15 @@ oscillatory activity. *Nature Neuroscience*, 15(6), 884-890.
 
 import numpy as np
 
-from .base import BaseMetric, TORCH_AVAILABLE, NUMBA_AVAILABLE, NUMBA_KERNEL_LOCK
+from .base import (
+    BaseMetric,
+    pair_mask,
+    spread_is_defined,
+    UNDEFINED_RATIO_TOL,
+    TORCH_AVAILABLE,
+    NUMBA_AVAILABLE,
+    NUMBA_KERNEL_LOCK,
+)
 
 if TORCH_AVAILABLE:
     import torch
@@ -86,14 +94,19 @@ class EnvCorr(BaseMetric):
         """NumPy implementation of Envelope Correlation."""
         n_epoch, n_freq, n_ch_total = complex_signal.shape[:3]
         env = np.abs(complex_signal)
+        # Undefined (NaN) for a pair with a channel that does not vary.
+        defined = pair_mask(spread_is_defined(env))
         mu_env = np.mean(env, axis=3).reshape(n_epoch, n_freq, n_ch_total, 1)
         env = env - mu_env
-        con = np.einsum(
-            "nilm,nimk->nilk", env, env.transpose(transpose_axes)
-        ) / np.sqrt(
-            np.einsum("nil,nik->nilk", np.sum(env**2, axis=3), np.sum(env**2, axis=3))
-        )
-        return con
+        with np.errstate(divide="ignore", invalid="ignore"):
+            con = np.einsum(
+                "nilm,nimk->nilk", env, env.transpose(transpose_axes)
+            ) / np.sqrt(
+                np.einsum(
+                    "nil,nik->nilk", np.sum(env**2, axis=3), np.sum(env**2, axis=3)
+                )
+            )
+        return np.where(defined, con, np.nan)
 
     def _compute_numba(
         self, complex_signal: np.ndarray, n_samp: int, transpose_axes: tuple
@@ -127,6 +140,10 @@ class EnvCorr(BaseMetric):
         env = torch.abs(sig).to(dtype=float_type)  # real envelope
         del sig  # free complex tensor
 
+        # A channel that does not vary relative to its own scale is
+        # undefined; a NaN fails the comparison.
+        raw_sq = torch.sum(env**2, dim=3)
+
         # Center the envelope
         mu = torch.mean(env, dim=3, keepdim=True)
         env = env - mu
@@ -139,6 +156,9 @@ class EnvCorr(BaseMetric):
         den = torch.sqrt(torch.einsum("efi,efj->efij", sum_sq, sum_sq))
 
         con = num / den
+        defined = sum_sq > UNDEFINED_RATIO_TOL * raw_sq
+        both = defined.unsqueeze(-1) & defined.unsqueeze(-2)
+        con = torch.where(both, con, torch.full_like(con, float("nan")))
         return con.cpu().numpy()
 
 
@@ -162,16 +182,22 @@ if NUMBA_AVAILABLE:
                 # Pre-compute mean and sum_sq per channel
                 mu = np.zeros(n_ch)
                 ss = np.zeros(n_ch)
+                defined = np.zeros(n_ch, dtype=np.bool_)
                 for ch in range(n_ch):
                     s = 0.0
                     for t in range(n_t):
                         s += env[e, f, ch, t]
                     mu[ch] = s / n_t
                     sq = 0.0
+                    raw = 0.0
                     for t in range(n_t):
                         d = env[e, f, ch, t] - mu[ch]
                         sq += d * d
+                        raw += env[e, f, ch, t] * env[e, f, ch, t]
                     ss[ch] = sq
+                    # A channel that does not vary relative to its own scale
+                    # is undefined; a NaN fails the comparison.
+                    defined[ch] = sq > UNDEFINED_RATIO_TOL * raw
 
                 # Pearson correlation for upper triangle
                 for i in range(n_ch):
@@ -180,7 +206,7 @@ if NUMBA_AVAILABLE:
                         for t in range(n_t):
                             num += (env[e, f, i, t] - mu[i]) * (env[e, f, j, t] - mu[j])
                         denom = np.sqrt(ss[i] * ss[j])
-                        val = num / denom if denom > 0 else 0.0
+                        val = num / denom if defined[i] and defined[j] else np.nan
                         con[e, f, i, j] = val
                         con[e, f, j, i] = val  # symmetry
 

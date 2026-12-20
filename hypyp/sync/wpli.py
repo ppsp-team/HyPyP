@@ -21,6 +21,10 @@ import numpy as np
 from .base import (
     BaseMetric,
     multiply_conjugate_time,
+    channel_power,
+    measurable_channels,
+    set_diagonal,
+    UNDEFINED_RATIO_TOL,
     TORCH_AVAILABLE,
     NUMBA_AVAILABLE,
     NUMBA_KERNEL_LOCK,
@@ -122,9 +126,19 @@ class WPLI(BaseMetric):
         # |Im(x)| * sign(Im(x)) = Im(x) for all real x
         con_num = np.abs(np.mean(np.imag(dphi), axis=4))
         con_den = np.mean(np.abs(np.imag(dphi)), axis=4)
-        con_den = np.where(con_den == 0, 1, con_den)
-        con = con_num / con_den
-        return con
+        # Undefined when mean|Im| is at most UNDEFINED_RATIO_TOL times
+        # sqrt(P_i) sqrt(P_j) / n_times (see base.py); a NaN fails the test.
+        power = channel_power(complex_signal)
+        root = np.sqrt(power)
+        defined = (
+            con_den
+            > UNDEFINED_RATIO_TOL
+            * (root[..., :, None] * root[..., None, :])
+            / complex_signal.shape[-1]
+        )
+        with np.errstate(divide="ignore", invalid="ignore"):
+            con = np.where(defined, con_num / con_den, np.nan)
+        return set_diagonal(con, measurable_channels(power))
 
     def _compute_torch(
         self, complex_signal: np.ndarray, n_samp: int, transpose_axes: tuple
@@ -154,6 +168,18 @@ class WPLI(BaseMetric):
             (n_epochs, n_freq, n_ch, n_ch), device=device, dtype=float_type
         )
 
+        # A pair is undefined when mean|Im| is at most UNDEFINED_RATIO_TOL
+        # times sqrt(P_i) sqrt(P_j) / n_times (see base.py); a NaN fails the
+        # test. The square roots are taken first so that the product cannot
+        # overflow in float32 on MPS.
+        power = torch.sum(c * c + s * s, dim=-1)  # (E, F, C)
+        root = torch.sqrt(power)
+        threshold = (
+            UNDEFINED_RATIO_TOL * (root.unsqueeze(-1) * root.unsqueeze(-2)) / n_times
+        )
+        measurable = torch.isfinite(power) & (power > 0)
+        nan = torch.tensor(float("nan"), device=device, dtype=float_type)
+
         # Chunk by epoch — each chunk is (F, C, C, T), 5x fewer iterations
         # than (epoch, freq) chunking. Falls back to double loop if chunk
         # would exceed MPS INT_MAX.
@@ -170,10 +196,9 @@ class WPLI(BaseMetric):
                     )
                     con_num = torch.abs(torch.mean(im_dphi, dim=-1))
                     con_den = torch.mean(torch.abs(im_dphi), dim=-1)
-                    con_den = torch.where(
-                        con_den == 0, torch.ones_like(con_den), con_den
+                    con[e, f] = torch.where(
+                        con_den > threshold[e, f], con_num / con_den, nan
                     )
-                    con[e, f] = con_num / con_den
         else:
             # Fast path: epoch-only chunking
             formula = "fit,fjt->fijt"
@@ -186,9 +211,11 @@ class WPLI(BaseMetric):
                 # |Im| * sign(Im) = Im
                 con_num = torch.abs(torch.mean(im_dphi, dim=-1))
                 con_den = torch.mean(torch.abs(im_dphi), dim=-1)
-                con_den = torch.where(con_den == 0, torch.ones_like(con_den), con_den)
-                con[e] = con_num / con_den
+                con[e] = torch.where(con_den > threshold[e], con_num / con_den, nan)
 
+        # The diagonal is 0 by convention, NaN for an unmeasurable channel.
+        k = torch.arange(n_ch, device=device)
+        con[..., k, k] = torch.where(measurable, 0.0, nan)
         return con.cpu().numpy()
 
 
@@ -210,8 +237,20 @@ if NUMBA_AVAILABLE:
 
         for e in prange(n_ep):
             for f in range(n_freq):
+                power = np.zeros(n_ch)
+                for ch in range(n_ch):
+                    p = 0.0
+                    for t in range(n_t):
+                        p += c[e, f, ch, t] ** 2 + s[e, f, ch, t] ** 2
+                    power[ch] = p
                 for i in range(n_ch):
-                    for j in range(i, n_ch):
+                    # Diagonal: 0 by convention, NaN if the channel is not
+                    # measurable (zero or non-finite power).
+                    if np.isfinite(power[i]) and power[i] > 0:
+                        con[e, f, i, i] = 0.0
+                    else:
+                        con[e, f, i, i] = np.nan
+                    for j in range(i + 1, n_ch):
                         im_sum = 0.0
                         abs_sum = 0.0
                         for t in range(n_t):
@@ -221,10 +260,14 @@ if NUMBA_AVAILABLE:
                             )
                             im_sum += im
                             abs_sum += abs(im)
-                        if abs_sum > 0:
+                        # Undefined (NaN) when sum|Im| is at most the
+                        # tolerance times sqrt(P_i P_j); NaN fails the test.
+                        if abs_sum > UNDEFINED_RATIO_TOL * np.sqrt(power[i]) * np.sqrt(
+                            power[j]
+                        ):
                             val = abs(im_sum) / abs_sum
                         else:
-                            val = 0.0
+                            val = np.nan
                         con[e, f, i, j] = val
                         con[e, f, j, i] = val
 

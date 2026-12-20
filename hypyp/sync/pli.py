@@ -22,6 +22,11 @@ import numpy as np
 from .base import (
     BaseMetric,
     multiply_conjugate_time,
+    channel_power,
+    measurable_channels,
+    pair_mask,
+    set_diagonal,
+    UNDEFINED_RATIO_TOL,
     TORCH_AVAILABLE,
     NUMBA_AVAILABLE,
     NUMBA_KERNEL_LOCK,
@@ -44,6 +49,15 @@ class PLI(BaseMetric):
 
     Mathematical formulation:
         PLI = |⟨sign(Im(XY*))⟩|
+
+    Two channels whose phases coincide or are opposite at every sample
+    (proportional signals, such as a duplicated channel) have an imaginary
+    cross-spectrum that is zero in exact arithmetic, so their PLI is 0. In
+    floating point only rounding residues remain, whose signs are arbitrary.
+    The pair therefore gets 0 when sum|Im| is at most ``UNDEFINED_RATIO_TOL``
+    times sqrt(P_i) * sqrt(P_j), the bound of sum|Im| by Cauchy-Schwarz, which
+    is the test wPLI uses to declare the same pair undefined. A zero or
+    non-finite channel gives NaN; the diagonal is 0.
 
     References
     ----------
@@ -87,8 +101,23 @@ class PLI(BaseMetric):
         c = np.real(complex_signal)
         s = np.imag(complex_signal)
         dphi = multiply_conjugate_time(c, s, transpose_axes=transpose_axes)
-        con = np.abs(np.mean(np.sign(np.imag(dphi)), axis=4))
-        return con
+        im = np.imag(dphi)
+        con = np.abs(np.mean(np.sign(im), axis=4))
+        power = channel_power(complex_signal)
+        # Collinear pair: sum|Im| at most UNDEFINED_RATIO_TOL * sqrt(P_i P_j)
+        # is a rounding residue, so PLI takes its exact value 0. The square
+        # roots are taken first, as in wPLI; a NaN fails the comparison.
+        root = np.sqrt(power)
+        with np.errstate(invalid="ignore"):
+            collinear = np.sum(np.abs(im), axis=4) <= UNDEFINED_RATIO_TOL * (
+                root[..., :, None] * root[..., None, :]
+            )
+        con = np.where(collinear, 0.0, con)
+        # A zero or non-finite channel has no phase: its row is NaN, diagonal
+        # included; a measurable channel keeps the diagonal 0.
+        measurable = measurable_channels(power)
+        con = np.where(pair_mask(measurable), con, np.nan)
+        return set_diagonal(con, measurable)
 
     def _compute_metal(
         self, complex_signal: np.ndarray, n_samp: int, transpose_axes: tuple
@@ -162,13 +191,31 @@ class PLI(BaseMetric):
         con = torch.zeros(
             (n_epochs, n_freq, n_ch, n_ch), device=device, dtype=float_type
         )
+        abs_sum = torch.zeros_like(con)
 
         for i in range(n_ch):
             # s[:,:,i:i+1,:] is a VIEW (contiguous slice), no copy
             # Broadcasting against (E, F, C, T) produces (E, F, C, T)
             im = s[:, :, i : i + 1, :] * c - c[:, :, i : i + 1, :] * s  # (E, F, C, T)
             con[:, :, i, :] = torch.abs(torch.mean(torch.sign(im), dim=-1))
+            abs_sum[:, :, i, :] = torch.sum(torch.abs(im), dim=-1)
 
+        power = torch.sum(c * c + s * s, dim=-1)  # (E, F, C)
+        # Collinear pair: sum|Im| at most UNDEFINED_RATIO_TOL * sqrt(P_i P_j)
+        # is a rounding residue, so PLI takes its exact value 0.
+        root = torch.sqrt(power)
+        collinear = abs_sum <= UNDEFINED_RATIO_TOL * (
+            root.unsqueeze(-1) * root.unsqueeze(-2)
+        )
+        con = torch.where(collinear, torch.zeros_like(con), con)
+        # A zero or non-finite channel has no phase: its row is NaN, diagonal
+        # included; a measurable channel keeps the diagonal 0.
+        measurable = torch.isfinite(power) & (power > 0)
+        nan = torch.tensor(float("nan"), device=device, dtype=float_type)
+        both = measurable.unsqueeze(-1) & measurable.unsqueeze(-2)
+        con = torch.where(both, con, nan)
+        k = torch.arange(n_ch, device=device)
+        con[..., k, k] = torch.where(measurable, 0.0, nan)
         return con.cpu().numpy()
 
 
@@ -190,19 +237,41 @@ if NUMBA_AVAILABLE:
 
         for e in prange(n_ep):
             for f in range(n_freq):
+                # A zero or non-finite channel has no phase: its row is NaN.
+                measurable = np.zeros(n_ch, dtype=np.bool_)
+                power = np.zeros(n_ch)
+                for ch in range(n_ch):
+                    p = 0.0
+                    for t in range(n_t):
+                        p += c[e, f, ch, t] ** 2 + s[e, f, ch, t] ** 2
+                    power[ch] = p
+                    measurable[ch] = np.isfinite(p) and p > 0
                 for i in range(n_ch):
                     for j in range(i, n_ch):
+                        if not (measurable[i] and measurable[j]):
+                            con[e, f, i, j] = np.nan
+                            con[e, f, j, i] = np.nan
+                            continue
                         sign_sum = 0.0
+                        abs_sum = 0.0
                         for t in range(n_t):
                             im = (
                                 s[e, f, i, t] * c[e, f, j, t]
                                 - c[e, f, i, t] * s[e, f, j, t]
                             )
+                            abs_sum += abs(im)
                             if im > 0:
                                 sign_sum += 1.0
                             elif im < 0:
                                 sign_sum -= 1.0
-                        val = abs(sign_sum) / n_t
+                        # Collinear pair (the diagonal included): sum|Im| at
+                        # most the tolerance is a rounding residue, PLI is 0.
+                        if abs_sum <= UNDEFINED_RATIO_TOL * np.sqrt(power[i]) * np.sqrt(
+                            power[j]
+                        ):
+                            val = 0.0
+                        else:
+                            val = abs(sign_sum) / n_t
                         con[e, f, i, j] = val
                         con[e, f, j, i] = val
 
