@@ -50,6 +50,7 @@ from functools import lru_cache
 import numpy as np
 
 from . import METAL_AVAILABLE
+from ._float32_range import channel_scale_factors, multiply_into
 
 if METAL_AVAILABLE:
     import Metal
@@ -264,7 +265,7 @@ def empty_float32_buffer(device, shape):
     return buffer, view.reshape(shape)
 
 
-def float32_buffer(device, source, shape):
+def float32_buffer(device, source, shape, factor=None):
     """Create a shared Metal buffer holding ``source`` cast to float32.
 
     The cast writes straight into the buffer's shared memory, so neither a
@@ -273,6 +274,12 @@ def float32_buffer(device, source, shape):
     M4 Max with 256 MiB float32 inputs, this took a PLI call from 118 to
     106 ms and its traced host memory peak from 768 MiB to 16 MiB (#309).
 
+    With ``factor``, the product ``source * factor`` is computed in float64
+    and written in the same pass, bit for bit
+    ``(source * factor).astype(np.float32)``, block by block on a pool of
+    threads (``_float32_range.multiply_into``): the scaling into the float32
+    range (#303) costs no host copy.
+
     Parameters
     ----------
     device : MTLDevice
@@ -280,13 +287,19 @@ def float32_buffer(device, source, shape):
         Real array (float64 or float32), any memory layout, reshapeable to
         ``shape``.
     shape : tuple of int
+    factor : np.ndarray, optional
+        float64, broadcastable to ``shape``; powers of two from
+        ``_float32_range.channel_scale_factors``.
 
     Returns
     -------
     MTLBuffer
     """
     buffer, view = empty_float32_buffer(device, shape)
-    np.copyto(view, source.reshape(shape), casting="same_kind")
+    if factor is None:
+        np.copyto(view, source.reshape(shape), casting="same_kind")
+    else:
+        multiply_into(source.reshape(shape), factor, view)
     return buffer
 
 
@@ -308,7 +321,8 @@ def run_pairwise_kernel(complex_signal, compile_fn):
     """
     Shared dispatch for pairwise Metal kernels with standard buffer layout.
 
-    Casts real/imag to float32 straight into shared Metal buffers, takes the
+    Casts real/imag to float32 straight into shared Metal buffers, each
+    channel scaled by a power of two into the float32 range, takes the
     cached upper-triangle pair indices, dispatches the kernel, and reads back
     the result.
 
@@ -327,10 +341,13 @@ def run_pairwise_kernel(complex_signal, compile_fn):
     n_ef = E * F
     check_index_range(n_ef, C, T)
 
-    # Metal buffers: real and imaginary parts cast to float32 in place.
+    # Metal buffers: real and imaginary parts cast to float32 in place, each
+    # channel multiplied by the power of two that keeps it inside the float32
+    # range (see _float32_range).
     shape = (n_ef, C, T)
-    buf_s = float32_buffer(device, np.imag(complex_signal), shape)
-    buf_c = float32_buffer(device, np.real(complex_signal), shape)
+    factor = channel_scale_factors(complex_signal).reshape(n_ef, C, 1)
+    buf_s = float32_buffer(device, np.imag(complex_signal), shape, factor)
+    buf_c = float32_buffer(device, np.real(complex_signal), shape, factor)
     out_nbytes = n_ef * C * C * 4
     buf_out = require_buffer(
         device.newBufferWithLength_options_(

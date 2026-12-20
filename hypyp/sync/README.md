@@ -332,6 +332,18 @@ The `priority` argument of earlier versions is removed: write
 - **MPS / Metal (`float32`):** up to ~1e-5 difference vs CPU reference.
   Sign-based metrics (PLI, wPLI) may show larger differences (`rtol=1e-2`)
   near the sign discontinuity at zero.
+- **Amplitude range on MPS / Metal:** at the cast to float32, each channel of
+  each epoch and band is multiplied by the power of two that brings its
+  largest real or imaginary component into [0.5, 1)
+  (`kernels/_float32_range.py`). The nine metrics do not depend on the scale
+  of a channel, and the scaling keeps the powers of the samples inside the
+  float32 range, so data in any unit, from MEG in tesla (about 1e-13) to
+  values of 1e30, give the float64 result within float32 rounding. The
+  product is written in the same pass as the cast, on a pool of threads, so
+  it adds no copy of the input; Metal ACCorr, which normalises every sample
+  to unit modulus in float64 before its cast, is not scaled. Without it, every metric on MPS, and PLI and wPLI on
+  Metal, returned NaN for unit-variance noise times 1e-20 or 1e20, and MPS
+  Coh, ImCoh, EnvCorr and PowCorr returned NaN or infinity at 1e-13.
 
 ---
 
