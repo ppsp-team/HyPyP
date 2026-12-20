@@ -129,8 +129,8 @@ def get_metric(
         See BaseMetric for fallback behavior.
     metric_params : dict, optional
         Parameters of the metric itself, passed to its class as keyword
-        arguments, such as ``{'signed': True}`` for 'imcoh' (see
-        ``ImCoh``). Default: none. A parameter the metric's class does not
+        arguments, such as ``{'signed': True}`` for 'imcoh' or 'ccorr' (see
+        ``ImCoh`` and ``CCorr``). Default: none. A parameter the metric's class does not
         take raises ``TypeError``.
 
     Returns

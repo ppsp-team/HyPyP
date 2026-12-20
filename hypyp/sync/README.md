@@ -28,14 +28,29 @@ https://doi.org/10.1002/(SICI)1097-0193(1999)8:4<194::AID-HBM4>3.0.CO;2-C
 
 **Formula:**
 ```
-CCorr = Σ sin(α₁ − ᾱ₁) · sin(α₂ − ᾱ₂)
+CCorr = | Σ sin(α₁ − ᾱ₁) · sin(α₂ − ᾱ₂) |
         ─────────────────────────────────────────────────
         √[ Σ sin²(α₁ − ᾱ₁) · Σ sin²(α₂ − ᾱ₂) ]
 ```
-where `ᾱ` is the circular mean of `α`.
+where `ᾱ` is the circular mean of `α` and the sums run over the time samples
+of one epoch.
 
-**Reference:** Fisher, N. I. (1995). *Statistical analysis of circular data*.
-Cambridge University Press.
+By default every backend returns this absolute value, in [0, 1], taken in
+each epoch before `compute_sync` averages the epochs, and warns that it does.
+On independent signals the absolute value inflates the measure: the signed
+values scatter around zero and average out as epochs are added, their
+absolute values do not. With `metric_params={'signed': True}` in
+`compute_sync` or `pair_connectivity` (or `CCorr(signed=True)`), the sign is
+kept, as in the published definition (Zimmermann et al., 2024, equation
+1.1): the value ranges from -1 to 1, it is negative when the two phases
+deviate from their circular means in opposite directions, and the matrix is
+symmetric. Passing `signed`, `True` or `False`, silences the warning.
+
+**References:** Fisher, N. I. (1995). *Statistical analysis of circular data*.
+Cambridge University Press. Zimmermann, M., Schultz-Nielsen, K., Dumas, G.,
+& Konvalinka, I. (2024). Arbitrary methodological decisions skew inter-brain
+synchronization estimates in hyperscanning-EEG studies. *Imaging
+Neuroscience*, 2. https://doi.org/10.1162/imag_a_00350
 
 ---
 

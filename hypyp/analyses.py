@@ -449,9 +449,11 @@ def pair_connectivity(
         Parameters of the metric itself, passed to ``compute_sync``
         and from there as keyword arguments to its
         class in ``hypyp.sync`` (default: none). The one available today is
-        ``{'signed': True}`` for 'imaginary_coh', which keeps the sign of
-        the imaginary part (see ``hypyp.sync.ImCoh``). A parameter the
-        metric does not take raises ``TypeError``.
+        ``signed``, for 'imaginary_coh', which then keeps the sign of the
+        imaginary part (see ``hypyp.sync.ImCoh``), and for 'ccorr', which
+        then keeps the sign of the circular correlation (see
+        ``hypyp.sync.CCorr``); 'ccorr' warns when ``signed`` is not given.
+        A parameter the metric does not take raises ``TypeError``.
 
     Returns
     -------
@@ -577,9 +579,11 @@ def compute_sync(
     metric_params : dict, optional
         Parameters of the metric itself, passed as keyword arguments to its
         class in ``hypyp.sync`` (default: none). The one available today is
-        ``{'signed': True}`` for 'imaginary_coh', which keeps the sign of
-        the imaginary part (see ``hypyp.sync.ImCoh``). A parameter the
-        metric does not take raises ``TypeError``.
+        ``signed``, for 'imaginary_coh', which then keeps the sign of the
+        imaginary part (see ``hypyp.sync.ImCoh``), and for 'ccorr', which
+        then keeps the sign of the circular correlation (see
+        ``hypyp.sync.CCorr``); 'ccorr' warns when ``signed`` is not given.
+        A parameter the metric does not take raises ``TypeError``.
 
     Returns
     -------
@@ -612,8 +616,15 @@ def compute_sync(
         ``PLV = |⟨e^{i·Δφ}⟩|`` — ranges [0, 1].
         Lachaux et al. (1999). *Human Brain Mapping*, 8(4), 194–208.
     'ccorr' : Circular Correlation
-        Circular analogue of Pearson r using global circular mean centering.
+        Circular analogue of Pearson r using global circular mean centering,
+        ``|Σ sin(φ₁−μ₁)·sin(φ₂−μ₂)| / √(Σ sin²(φ₁−μ₁)·Σ sin²(φ₂−μ₂))`` per
+        epoch — ranges [0, 1]. The absolute value is taken in each epoch
+        before the average, which inflates the measure on independent
+        signals, and a warning says so unless ``signed`` is given. With
+        ``metric_params={'signed': True}`` the sign is kept, as published:
+        the value ranges [-1, 1] and the matrix stays symmetric.
         Fisher, N. I. (1995). *Statistical analysis of circular data*. Cambridge University Press.
+        Zimmermann et al. (2024). *Imaging Neuroscience*, 2, equation 1.1.
     'accorr' : Adjusted Circular Correlation
         Same as ccorr but with per-pair phase centering for improved accuracy.
         Zimmermann et al. (2024). *Imaging Neuroscience*, 2.
