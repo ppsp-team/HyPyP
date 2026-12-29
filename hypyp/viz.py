@@ -30,6 +30,37 @@ from hypyp.ext.mpl3d.camera import Camera
 from hypyp.analyses import xwt
 
 
+def _check_matrix_shape(C, n_rows: int, n_cols: int, name: str) -> None:
+    """Raise if a connectivity matrix does not match the channels it will be drawn on."""
+    shape = np.shape(C)
+    if shape != (n_rows, n_cols):
+        raise ValueError(
+            f"{name} must have shape ({n_rows}, {n_cols}) (channels x channels), "
+            f"got {shape}"
+        )
+
+
+def _off_diagonal(C) -> np.ndarray:
+    """Columns of a square matrix without their diagonal entry, shape (n - 1, n)."""
+    C = np.asarray(C)
+    n = len(C)
+    return C.T[~np.eye(n, dtype=bool)].reshape(n, n - 1).T
+
+
+def _link_width(value: float, threshold: float, max_magnitude: float) -> float:
+    """Line width from 0.2 (at the threshold) to 1.8 (largest |value|)."""
+    span = max_magnitude - threshold
+    if not span > 0:
+        return 0.2
+    return 0.2 + 1.6 * np.clip((abs(value) - threshold) / span, 0, 1)
+
+
+def _max_magnitude(values) -> float:
+    """Largest finite |value|, 0 if there is none."""
+    magnitude = np.abs(values)
+    return np.max(magnitude[np.isfinite(magnitude)], initial=0.0)
+
+
 def transform(
     locs: np.ndarray,
     traX: float = 0.15,
@@ -110,7 +141,8 @@ def transform(
     if children:
         if child_head:
             scale = 0.68
-            trans = 0.07
+            # Pull towards the child head centre: the sign follows its side
+            trans = -0.07 * np.sign(traX)
             yfactor = 1.15
         else:
             scale = 1.03
@@ -972,6 +1004,7 @@ def plot_links_2d_inter(
     # extract sensor infos and transform loc to fit with headmodel
     loc1 = copy(np.array([ch["loc"][:3] for ch in epo1.info["chs"]]))
     loc2 = copy(np.array([ch["loc"][:3] for ch in epo2.info["chs"]]))
+    _check_matrix_shape(C, len(loc1), len(loc2), "C")
 
     if children:
         loc1 = transform(
@@ -1017,8 +1050,9 @@ def plot_links_2d_inter(
     norm_p = matplotlib.colors.Normalize(vmin=threshold, vmax=np.nanmax(C[:]))
     cmap_n = matplotlib.colormaps["Blues_r"]
 
-    norm_n = matplotlib.colors.Normalize(vmin=np.min(C[:]), vmax=-threshold)
+    norm_n = matplotlib.colors.Normalize(vmin=np.nanmin(C), vmax=-threshold)
 
+    max_magnitude = _max_magnitude(C)
     # plot links
     for e1 in range(len(loc1)):
         x1, y1 = loc1[e1, 0], loc1[e1, 1]
@@ -1026,15 +1060,11 @@ def plot_links_2d_inter(
             x2, y2 = loc2[e2, 0], loc2[e2, 1]
             if C[e1, e2] >= threshold:
                 color_p = cmap_p(norm_p(C[e1, e2]))
-                weight = 0.2 + 1.6 * (
-                    (C[e1, e2] - threshold) / (np.nanmax(C[:]) - threshold)
-                )
+                weight = _link_width(C[e1, e2], threshold, max_magnitude)
                 plot_bezier_curve(x1, y1, x2, y2, ctr1, ctr2, color_p, weight, steps)
             elif C[e1, e2] <= -threshold:
                 color_n = cmap_n(norm_n(C[e1, e2]))
-                weight = 0.2 + 1.6 * (
-                    (-C[e1, e2] - threshold) / (np.nanmax(C[:]) - threshold)
-                )
+                weight = _link_width(C[e1, e2], threshold, max_magnitude)
                 plot_bezier_curve(x1, y1, x2, y2, ctr1, ctr2, color_n, weight, steps)
 
 
@@ -1153,6 +1183,8 @@ def plot_links_2d_intra(
     # extract sensor infos and transform loc to fit with headmodel
     loc1 = copy(np.array([ch["loc"][:3] for ch in epo1.info["chs"]]))
     loc2 = copy(np.array([ch["loc"][:3] for ch in epo2.info["chs"]]))
+    _check_matrix_shape(C1, len(loc1), len(loc1), "C1")
+    _check_matrix_shape(C2, len(loc2), len(loc2), "C2")
 
     if children:
         loc1 = transform_2d_intra(
@@ -1184,18 +1216,19 @@ def plot_links_2d_intra(
     ctr1 = np.nanmean(loc1, 0)
     ctr2 = np.nanmean(loc2, 0)
 
-    # Calculate vmin and vmax for colormap as min and max [C1, C2]
-    vmax = np.nanmax([np.nanmax(C1), np.nanmax(C2)])
-    vmin = np.nanmin([np.nanmin(C1), np.nanmin(C2)])
-
+    # The diagonal (a channel with itself) is not a link: leave it out of the
+    # colour limits, the line widths and the 'auto' threshold
+    off1, off2 = _off_diagonal(C1), _off_diagonal(C2)
+    values = np.concatenate([off1.ravel(), off2.ravel()])
+    known = values[~np.isnan(values)]
+    vmax = np.max(known) if known.size else 0.0
+    vmin = np.min(known) if known.size else 0.0
+    max_magnitude = _max_magnitude(values)
     # Calculate automatic threshold
     if threshold == "auto":
-        threshold = np.max([np.median(C1, 0), np.median(C2, 0)]) + np.max(
-            [np.std(C1, 0), np.std(C2, 0)]
-        )
-    else:
-        threshold = threshold
-
+        threshold = np.max(
+            np.concatenate([np.median(off1, 0), np.median(off2, 0)])
+        ) + np.max(np.concatenate([np.std(off1, 0), np.std(off2, 0)]))
     # Define colormap for both participants
     cmap_p = matplotlib.colormaps["Reds"]
 
@@ -1207,28 +1240,32 @@ def plot_links_2d_intra(
     for e1 in range(len(loc1)):
         x1, y1 = loc1[e1, 0], loc1[e1, 1]
         for e2 in range(len(loc1)):
+            if e1 == e2:
+                continue
             x2, y2 = loc1[e2, 0], loc1[e2, 1]
             if C1[e1, e2] >= threshold:
                 color_p = cmap_p(norm_p(C1[e1, e2]))
-                weight = 0.2 + 1.6 * ((C1[e1, e2] - threshold) / (vmax - threshold))
+                weight = _link_width(C1[e1, e2], threshold, max_magnitude)
                 plot_bezier_curve(x1, y1, x2, y2, ctr1, color_p, weight, steps)
             elif C1[e1, e2] <= -threshold:
                 color_n = cmap_n(norm_n(C1[e1, e2]))
-                weight = 0.2 + 1.6 * ((-C1[e1, e2] - threshold) / (vmax - threshold))
+                weight = _link_width(C1[e1, e2], threshold, max_magnitude)
                 plot_bezier_curve(x1, y1, x2, y2, ctr1, color_n, weight, steps)
 
     # plot links for participant 2
     for e1 in range(len(loc2)):
         x1, y1 = loc2[e1, 0], loc2[e1, 1]
         for e2 in range(len(loc2)):
+            if e1 == e2:
+                continue
             x2, y2 = loc2[e2, 0], loc2[e2, 1]
             if C2[e1, e2] >= threshold:
                 color_p = cmap_p(norm_p(C2[e1, e2]))
-                weight = 0.2 + 1.6 * ((C2[e1, e2] - threshold) / (vmax - threshold))
+                weight = _link_width(C2[e1, e2], threshold, max_magnitude)
                 plot_bezier_curve(x1, y1, x2, y2, ctr2, color_p, weight, steps)
             elif C2[e1, e2] <= -threshold:
                 color_n = cmap_n(norm_n(C2[e1, e2]))
-                weight = 0.2 + 1.6 * ((-C2[e1, e2] - threshold) / (vmax - threshold))
+                weight = _link_width(C2[e1, e2], threshold, max_magnitude)
                 plot_bezier_curve(x1, y1, x2, y2, ctr2, color_n, weight, steps)
 
 
@@ -1345,6 +1382,7 @@ def plot_links_3d_inter(
     # extract sensor infos and transform loc to fit with headmodel
     loc1 = copy(np.array([ch["loc"][:3] for ch in epo1.info["chs"]]))
     loc2 = copy(np.array([ch["loc"][:3] for ch in epo2.info["chs"]]))
+    _check_matrix_shape(C, len(loc1), len(loc2), "C")
 
     if children:
         loc1 = transform(
@@ -1391,8 +1429,9 @@ def plot_links_3d_inter(
 
     norm_p = matplotlib.colors.Normalize(vmin=threshold, vmax=np.nanmax(C[:]))
     cmap_n = matplotlib.colormaps["Blues_r"]
-    norm_n = matplotlib.colors.Normalize(vmin=np.min(C[:]), vmax=-threshold)
+    norm_n = matplotlib.colors.Normalize(vmin=np.nanmin(C), vmax=-threshold)
 
+    max_magnitude = _max_magnitude(C)
     # plot links
     for e1 in range(len(loc1)):
         x1, y1, z1 = loc1[e1, :]
@@ -1400,17 +1439,13 @@ def plot_links_3d_inter(
             x2, y2, z2 = loc2[e2, :]
             if C[e1, e2] >= threshold:
                 color_p = cmap_p(norm_p(C[e1, e2]))
-                weight = 0.2 + 1.6 * (
-                    (C[e1, e2] - threshold) / (np.nanmax(C[:]) - threshold)
-                )
+                weight = _link_width(C[e1, e2], threshold, max_magnitude)
                 plot_bezier_curve_3d(
                     x1, y1, z1, x2, y2, z2, ctr1, ctr2, color_p, weight, steps
                 )
             elif C[e1, e2] <= -threshold:
                 color_n = cmap_n(norm_n(C[e1, e2]))
-                weight = 0.2 + 1.6 * (
-                    (-C[e1, e2] - threshold) / (np.nanmax(C[:]) - threshold)
-                )
+                weight = _link_width(C[e1, e2], threshold, max_magnitude)
                 plot_bezier_curve_3d(
                     x1, y1, z1, x2, y2, z2, ctr1, ctr2, color_n, weight, steps
                 )
@@ -1541,6 +1576,8 @@ def plot_links_3d_intra(
 
     loc1 = copy(np.array([ch["loc"][:3] for ch in epo1.info["chs"]]))
     loc2 = copy(np.array([ch["loc"][:3] for ch in epo2.info["chs"]]))
+    _check_matrix_shape(C1, len(loc1), len(loc1), "C1")
+    _check_matrix_shape(C2, len(loc2), len(loc2), "C2")
 
     if children:
         loc1 = transform(
@@ -1572,20 +1609,19 @@ def plot_links_3d_intra(
     ctr2 = np.nanmean(loc2, 0)
     ctr2[2] -= 0.2
 
-    # Calculate vmin and vmax for colormap as min and max [C1, C2]
-    Cmax = [np.nanmax(C1[:]), np.nanmax(C2[:])]
-    vmax = np.nanmax(Cmax)
-    Cmin = [np.nanmin(C1[:]), np.nanmin(C2[:])]
-    vmin = np.min(Cmin)
-
+    # The diagonal (a channel with itself) is not a link: leave it out of the
+    # colour limits, the line widths and the 'auto' threshold
+    off1, off2 = _off_diagonal(C1), _off_diagonal(C2)
+    values = np.concatenate([off1.ravel(), off2.ravel()])
+    known = values[~np.isnan(values)]
+    vmax = np.max(known) if known.size else 0.0
+    vmin = np.min(known) if known.size else 0.0
+    max_magnitude = _max_magnitude(values)
     # Calculate automatic threshold
     if threshold == "auto":
-        threshold = np.max([np.median(C1, 0), np.median(C2, 0)]) + np.max(
-            [np.std(C1, 0), np.std(C2, 0)]
-        )
-    else:
-        threshold = threshold
-
+        threshold = np.max(
+            np.concatenate([np.median(off1, 0), np.median(off2, 0)])
+        ) + np.max(np.concatenate([np.std(off1, 0), np.std(off2, 0)]))
     # Define colormap for both participant
     cmap_p = matplotlib.colormaps["Reds"]
 
@@ -1596,16 +1632,18 @@ def plot_links_3d_intra(
     for e1 in range(len(loc1)):
         x1, y1, z1 = loc1[e1, :]
         for e2 in range(len(loc1)):
+            if e1 == e2:
+                continue
             x2, y2, z2 = loc1[e2, :]
             if C1[e1, e2] >= threshold:
                 color_p = cmap_p(norm_p(C1[e1, e2]))
-                weight = 0.2 + 1.6 * ((C1[e1, e2] - threshold) / (vmax - threshold))
+                weight = _link_width(C1[e1, e2], threshold, max_magnitude)
                 plot_bezier_curve_3d(
                     x1, y1, z1, x2, y2, z2, ctr1, ctr1, color_p, weight, steps
                 )
             elif C1[e1, e2] <= -threshold:
                 color_n = cmap_n(norm_n(C1[e1, e2]))
-                weight = 0.2 + 1.6 * ((-C1[e1, e2] - threshold) / (vmax - threshold))
+                weight = _link_width(C1[e1, e2], threshold, max_magnitude)
                 plot_bezier_curve_3d(
                     x1, y1, z1, x2, y2, z2, ctr1, ctr1, color_n, weight, steps
                 )
@@ -1613,22 +1651,24 @@ def plot_links_3d_intra(
     for e1 in range(len(loc2)):
         x1, y1, z1 = loc2[e1, :]
         for e2 in range(len(loc2)):
+            if e1 == e2:
+                continue
             x2, y2, z2 = loc2[e2, :]
             if C2[e1, e2] >= threshold:
                 color_p = cmap_p(norm_p(C2[e1, e2]))
-                weight = 0.2 + 1.6 * ((C2[e1, e2] - threshold) / (vmax - threshold))
+                weight = _link_width(C2[e1, e2], threshold, max_magnitude)
                 plot_bezier_curve_3d(
                     x1, y1, z1, x2, y2, z2, ctr2, ctr2, color_p, weight, steps
                 )
             elif C2[e1, e2] <= -threshold:
                 color_n = cmap_n(norm_n(C2[e1, e2]))
-                weight = 0.2 + 1.6 * ((-C2[e1, e2] - threshold) / (vmax - threshold))
+                weight = _link_width(C2[e1, e2], threshold, max_magnitude)
                 plot_bezier_curve_3d(
                     x1, y1, z1, x2, y2, z2, ctr2, ctr2, color_n, weight, steps
                 )
 
 
-def plot_2d_topomap_inter(ax, children: bool = False):
+def plot_2d_topomap_inter(ax, children: bool = False, child_head: bool = False):
     """
     Plot 2D head topomap outlines for inter-brain visualizations.
 
@@ -1645,6 +1685,11 @@ def plot_2d_topomap_inter(ax, children: bool = False):
         Whether to use child head model proportions (default=False)
         If True, one head will be scaled to child size
 
+    child_head : bool, optional
+        If True and children=True, the right head (participant 2) is the child
+        If False and children=True, the left head (participant 1) is the child
+        (default=False)
+
     Returns
     -------
     None
@@ -1655,7 +1700,7 @@ def plot_2d_topomap_inter(ax, children: bool = False):
     The function:
     1. Creates head outlines for two facing participants
     2. Adds ears and nose features to each head
-    3. If children=True, scales one head (right side) to child proportions
+    3. If children=True, scales one head (chosen by child_head) to child proportions
     4. Removes axis ticks and spines for cleaner visualization
 
     This function handles only the head outlines - it does not plot sensors
@@ -1716,27 +1761,33 @@ def plot_2d_topomap_inter(ax, children: bool = False):
         )
 
     if children:
+        # side of the child head: -1 is left (participant 1), 1 is right
+        side = 1 if child_head else -1
         scaling_factor = 0.95
         add_head(
             ax,
-            center=[-0.178, 0],
+            center=[side * 0.178, 0],
             radius=0.065,
             ear_width=0.01625,
             ear_height=0.0325,
             nose_coords=[
-                [-0.130 * scaling_factor, -0.02 * scaling_factor],
-                [-0.130 * scaling_factor, 0.02 * scaling_factor],
-                [-0.107 * scaling_factor, 0],
+                [side * 0.130 * scaling_factor, -0.02 * scaling_factor],
+                [side * 0.130 * scaling_factor, 0.02 * scaling_factor],
+                [side * 0.107 * scaling_factor, 0],
             ],
             ear_offset=0.005,
         )
         add_head(
             ax,
-            center=[0.178, 0],
+            center=[-side * 0.178, 0],
             radius=0.1,
             ear_width=0.025,
             ear_height=0.05,
-            nose_coords=[[0.087, -0.027], [0.087, 0.027], [0.068, 0]],
+            nose_coords=[
+                [-side * 0.087, -0.027],
+                [-side * 0.087, 0.027],
+                [-side * 0.068, 0],
+            ],
             ear_offset=0.005,
         )
     else:
@@ -1765,7 +1816,7 @@ def plot_2d_topomap_inter(ax, children: bool = False):
     ax.set_yticks([])
 
 
-def plot_2d_topomap_intra(ax, children: bool = False):
+def plot_2d_topomap_intra(ax, children: bool = False, child_head: bool = False):
     """
     Plot 2D head topomap outlines for intra-brain visualizations.
 
@@ -1782,6 +1833,11 @@ def plot_2d_topomap_intra(ax, children: bool = False):
         Whether to use child head model proportions (default=False)
         If True, one head will be scaled to child size
 
+    child_head : bool, optional
+        If True and children=True, the right head (participant 2) is the child
+        If False and children=True, the left head (participant 1) is the child
+        (default=False)
+
     Returns
     -------
     None
@@ -1792,7 +1848,7 @@ def plot_2d_topomap_intra(ax, children: bool = False):
     The function:
     1. Creates head outlines for two participants positioned side by side
     2. Adds ears and nose features to each head
-    3. If children=True, scales one head (right side) to child proportions
+    3. If children=True, scales one head (chosen by child_head) to child proportions
     4. Removes axis ticks and spines for cleaner visualization
 
     Unlike plot_2d_topomap_inter() which positions heads facing each other,
@@ -1854,27 +1910,32 @@ def plot_2d_topomap_intra(ax, children: bool = False):
         )
 
     if children:
-        scaling_factor = 0.95
+        # side of the child head: -1 is left (participant 1), 1 is right
+        side = 1 if child_head else -1
         add_head(
             ax,
-            center=[-0.178, 0],
+            center=[side * 0.178, 0],
             radius=0.065,
             ear_width=0.01625,
             ear_height=0.0325,
             nose_coords=[
-                [-0.130 * scaling_factor, -0.02 * scaling_factor],
-                [-0.130 * scaling_factor, 0.02 * scaling_factor],
-                [-0.107 * scaling_factor, 0],
+                [side * 0.178 - 0.01755, 0.05915],
+                [side * 0.178 + 0.01755, 0.05915],
+                [side * 0.178, 0.0715],
             ],
             ear_offset=0.005,
         )
         add_head(
             ax,
-            center=[0.178, 0],
+            center=[-side * 0.178, 0],
             radius=0.1,
             ear_width=0.025,
             ear_height=0.05,
-            nose_coords=[[0.151, 0.091], [0.205, 0.091], [0.178, 0.11]],
+            nose_coords=[
+                [-side * 0.178 - 0.027, 0.091],
+                [-side * 0.178 + 0.027, 0.091],
+                [-side * 0.178, 0.11],
+            ],
             ear_offset=0.005,
         )
     else:
@@ -2034,7 +2095,8 @@ def get_3d_heads_inter(children: bool = False, child_head: bool = False):
     1. Loads a base head model from an OBJ file included in the package
     2. Creates two copies of the model with appropriate scaling
     3. Rotates and translates the models to position them facing each other
-    4. If children=True and child_head=True, applies scaling to make the second head smaller
+    4. If children=True, scales down the second head (child_head=True) or the
+       first head (child_head=False)
     5. Combines vertices and faces into unified arrays
 
     For the faces array in the second head, vertex indices are offset by
@@ -2065,18 +2127,17 @@ def get_3d_heads_inter(children: bool = False, child_head: bool = False):
     zoom = 0.064
     interval = 0.32
 
-    if children and child_head:
-        scale_child = 0.68
-        scale_adult = 1.03
+    if children:
+        # (first head, second head)
+        scale1, scale2 = (1.03, 0.68) if child_head else (0.68, 1.03)
     else:
-        scale_child = 1.0
-        scale_adult = 1.0
+        scale1, scale2 = 1.0, 1.0
 
-    head1_v = mesh.points * zoom * scale_adult
+    head1_v = mesh.points * zoom * scale1
     head1_f = mesh.cells[0].data
 
     # Copy the first head to create a second head
-    head2_v = copy(mesh.points * zoom * scale_child)
+    head2_v = copy(mesh.points * zoom * scale2)
     # Move the vertices by Y rotation and Z translation
     rotY = np.pi
     newX = head2_v[:, 0] * np.cos(rotY) - head2_v[:, 2] * np.sin(rotY)
@@ -2130,7 +2191,8 @@ def get_3d_heads_intra(children: bool = False, child_head: bool = False):
     1. Loads a base head model from an OBJ file included in the package
     2. Creates two copies of the model with appropriate scaling
     3. Translates the models to position them side by side along the X-axis
-    4. If children=True and child_head=True, applies scaling to make the second head smaller
+    4. If children=True, scales down the second head (child_head=True) or the
+       first head (child_head=False)
     5. Combines vertices and faces into unified arrays
 
     Unlike get_3d_heads_inter() which rotates one head to face the other, this function
@@ -2165,18 +2227,17 @@ def get_3d_heads_intra(children: bool = False, child_head: bool = False):
     zoom = 0.064
     interval = 0.5
 
-    if children and child_head:
-        scale_child = 0.68
-        scale_adult = 1.03
+    if children:
+        # (first head, second head)
+        scale1, scale2 = (1.03, 0.68) if child_head else (0.68, 1.03)
     else:
-        scale_child = 1.0
-        scale_adult = 1.0
+        scale1, scale2 = 1.0, 1.0
 
-    head1_v = mesh.points * zoom * scale_adult
+    head1_v = mesh.points * zoom * scale1
     head1_f = mesh.cells[0].data
 
     # Copy the first head to create a second head
-    head2_v = copy(mesh.points * zoom * scale_child)
+    head2_v = copy(mesh.points * zoom * scale2)
     head2_v[:, 0] = head2_v[:, 0] + interval
 
     # Use the same faces
@@ -2501,7 +2562,7 @@ def viz_2D_topomap_inter(
     ax.axis("off")
 
     if children:
-        plot_2d_topomap_inter(ax, children=True)
+        plot_2d_topomap_inter(ax, children=True, child_head=child_head)
         plot_sensors_2d_inter(epo1, epo2, lab=lab, children=True, child_head=child_head)
         plot_links_2d_inter(
             epo1,
@@ -2620,7 +2681,7 @@ def viz_2D_topomap_intra(
     ax.axis("off")
 
     if children:
-        plot_2d_topomap_intra(ax, children=True)
+        plot_2d_topomap_intra(ax, children=True, child_head=child_head)
         # bads are represented as squares
         plot_sensors_2d_intra(epo1, epo2, lab=lab, children=True, child_head=child_head)
         # plotting links according to sign (red for positive values,
